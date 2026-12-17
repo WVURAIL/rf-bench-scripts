@@ -94,8 +94,6 @@ def measure_s_parameter(measurement, serial_num, start_freq, stop_freq, output_p
     set_freq_lims(start_freq, stop_freq)
     check_power_mode()
 
-    if output_power == "MAN":
-        input(f"Enter nominal power in dBm :")
     set_power_mode(output_power, nominal_power)
     print(f"Measuring {measurement} with Output mode {output_power}")
     VNA.write(':CALCulate:PARameter1:DEFine ' + measurement)
@@ -122,7 +120,7 @@ def measure_s_parameter(measurement, serial_num, start_freq, stop_freq, output_p
         plt.plot(np.linspace(start_freq/1e6,
                              stop_freq/1e6, data.shape[-1]), data)
         plt.xlabel("MHz")
-        plt.ylabel("dBm")
+        plt.ylabel("dB")
         plt.title(f"{measurement}_{serial_num}")
         plt.show()
         plt.savefig(
