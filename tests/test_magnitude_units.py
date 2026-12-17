@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class MagnitudeUnitTests(unittest.TestCase):
     def test_s_parameter_log_magnitude_is_labeled_db(self):
-        for filename in ("measure_s11.py", "measure_two_port_s_paramters.py"):
+        for filename in ("scripts/vna_control.py",):
             with self.subTest(filename=filename):
                 source = ROOT / filename
                 tree = ast.parse(source.read_text(), filename=str(source))
