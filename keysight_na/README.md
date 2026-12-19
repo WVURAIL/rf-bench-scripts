@@ -1,4 +1,4 @@
-# keysight_network_analyser_control
+# keysight-vna-control (copy)
 Scripts to control and extract data from a Keysight Network Analyser
 
 Currently only supports Windows
