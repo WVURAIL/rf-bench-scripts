@@ -334,7 +334,7 @@ def smith(smithR=1, chart_type = 'z', draw_labels = False, border=False,
         rMax = (1.+smithR)/(1.-smithR)
         rLightList = plb.hstack([ plb.linspace(0,rMax,11)  , rLightList ])
 
-    if chart_type is 'y':
+    if chart_type == 'y':
         y_flip_sign = -1
     else:
         y_flip_sign = 1
@@ -386,7 +386,7 @@ def smith(smithR=1, chart_type = 'z', draw_labels = False, border=False,
             spine.set_color('none')
 
         #Will make annotations only if the radius is 1 and it is the impedance smith chart
-        if smithR is 1 and y_flip_sign is 1:
+        if smithR == 1 and y_flip_sign == 1:
             #Make room for annotation
             ax1.axis(smithR*npy.array([-1., 1., -1.2, 1.2]))
             

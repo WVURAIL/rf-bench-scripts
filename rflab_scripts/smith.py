@@ -468,8 +468,8 @@ def plt_smith_meas_sim_freq(meas_filenames, sim_filenames, freq_title, freq_min,
             label = plt_label[x]
         S11, S12, S21, S22, freq = realimag(sim_filenames[z])
         range = np.where((freq > freq_min) & (freq < freq_max))[0] #gives the indices for the data between 400 & 800 MHz
-        print range[0]
-        print range[len(range)]
+        print(range[0])
+        print(range[len(range)-1])
         y = 0
         S22_range = []
         while y < len(range):
