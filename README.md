@@ -5,14 +5,16 @@ Currently only supports Windows
 
 ## Python dependencies
 
-External packages used at time of documentation, newer version will mostly not break scripts.
+Python 3.12 or newer, with these minimum package versions (`pip install -r requirements.txt`):
 
 ```
-matplotlib==3.3.4
-numpy==1.19.2
-PyVISA==1.11.3
-scikit_rf==0.18.1
+matplotlib>=3.8
+numpy>=1.26
+PyVISA>=1.14
+scikit-rf>=0.31
 ```
+
+The scripts were checked with these minimum versions and with matplotlib 3.11, numpy 2.5, PyVISA 1.16 and scikit-rf 2.3.
 
 ## Install VISA libraries 
 
