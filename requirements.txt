@@ -1,4 +1,4 @@
 matplotlib>=3.8
 numpy>=1.26
 PyVISA>=1.14
-scikit-rf>=0.30
+scikit-rf>=0.31
