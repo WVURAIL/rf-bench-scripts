@@ -40,7 +40,7 @@ Created on Fri May 17 15:47:55 2019
 # Writes the Touchstone *.S2P file to the controlling PC saving the file 
 # 
 # Import the visa libraries
-import visa
+import pyvisa as visa
 import pyvisa
 import socket
 import numpy as py

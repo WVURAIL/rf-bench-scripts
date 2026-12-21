@@ -41,7 +41,7 @@ Created on Fri May 17 15:47:55 2019
 
 
 # Import the visa libraries
-import visa
+import pyvisa as visa
 import pyvisa
 import socket
 import numpy as py
