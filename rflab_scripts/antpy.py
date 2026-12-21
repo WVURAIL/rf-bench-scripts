@@ -22,7 +22,7 @@ def loadRangeData(filename):
 
     s11 = mat['S11'][0]
 
-    print s11
+    print(s11)
 
     angle = mat['degree'][0]*np.pi/180.0
 
@@ -136,7 +136,7 @@ def plotResults(filename, startFreq=0.5, stopFreq=0.8, centerFreq=0.65):
 
     # print freq[frequencies]
 
-    print 'Best match Frequency ', freq[best_match]
+    print('Best match Frequency ', freq[best_match])
 
     pylab.plot(freq, s11)
 
@@ -168,7 +168,7 @@ def plotResults(filename, startFreq=0.5, stopFreq=0.8, centerFreq=0.65):
 
     s21db = s21All[:, best_match]
 
-    print 'max gain: ', s21db.max()
+    print('max gain: ', s21db.max())
 
     dbplot = s21db + 30  # (40-s21db.max())
 
@@ -301,7 +301,7 @@ def smith(smithR=1, chart_type='z', ax=None):
 
         rLightList = pylab.hstack([pylab.linspace(0, rMax, 11), rLightList])
 
-    if chart_type is 'y':
+    if chart_type == 'y':
 
         y_flip_sign = -1
 

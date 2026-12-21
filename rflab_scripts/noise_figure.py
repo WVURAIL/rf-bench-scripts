@@ -416,7 +416,7 @@ def ChangePlotParams(xmin, xmax, ymin, ymax, xlim, ylim, gain_xlim, gain_ylim) :
 
 if meas_nf_filenames == [] and sim_nf_filenames == []:
     if __name__ == "__main__":
-        print 'No simulated or measured files to plot'
+        print('No simulated or measured files to plot')
 else:
     if sim_nf_filenames == []:
         if __name__ == "__main__":

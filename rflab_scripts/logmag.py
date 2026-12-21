@@ -678,7 +678,7 @@ def ChangePlotLimits(s11_xlim, s11_ylim, s12_xlim, s12_ylim, s21_xlim, s21_ylim,
 
 if meas_filenames == [] and sim_filenames == []:
     if __name__ == "__main__":
-        print 'No simulated or measured files to plot'
+        print('No simulated or measured files to plot')
 elif sim_filenames == []:
     if __name__ == "__main__":
         s11_xlim, s11_ylim, s12_xlim, s12_ylim, s21_xlim, s21_ylim, s22_xlim, s22_ylim, s11_ylim_400to800, s12_ylim_400to800, s21_ylim_400to800, s22_ylim_400to800, s11_ylim_0to1, s12_ylim_0to1, s21_ylim_0to1, s22_ylim_0to1 = ChangePlotLimits(s11_xlim, s11_ylim, s12_xlim, s12_ylim, s21_xlim, s21_ylim, s22_xlim, s22_ylim, s11_ylim_400to800, s12_ylim_400to800, s21_ylim_400to800, s22_ylim_400to800, s11_ylim_0to1, s12_ylim_0to1, s21_ylim_0to1, s22_ylim_0to1)
@@ -709,7 +709,7 @@ elif sim_filenames == []:
             plot_logmag_data_freq_range(meas_filenames, s11_xlim[x], s12_xlim[x], s21_xlim[x], s22_xlim[x], title[x], s11_ylim, s12_ylim, s21_ylim, s22_ylim)
 else:
     if __name__ == "__main__":
-        s11_xlim, s11_ylim, s12_xlim, s12_ylim, s21_xlim, s21_ylim, s22_xlim, s22_ylim = ChangePlotLimits(s11_xlim, s11_ylim, s12_xlim, s12_ylim, s21_xlim, s21_ylim, s22_xlim, s22_ylim)
+        s11_xlim, s11_ylim, s12_xlim, s12_ylim, s21_xlim, s21_ylim, s22_xlim, s22_ylim, s11_ylim_400to800, s12_ylim_400to800, s21_ylim_400to800, s22_ylim_400to800, s11_ylim_0to1, s12_ylim_0to1, s21_ylim_0to1, s22_ylim_0to1 = ChangePlotLimits(s11_xlim, s11_ylim, s12_xlim, s12_ylim, s21_xlim, s21_ylim, s22_xlim, s22_ylim, s11_ylim_400to800, s12_ylim_400to800, s21_ylim_400to800, s22_ylim_400to800, s11_ylim_0to1, s12_ylim_0to1, s21_ylim_0to1, s22_ylim_0to1)
         plot_logmag_data_meas_sim(meas_filenames, sim_filenames, s11_xlim, s11_ylim, s12_xlim, s12_ylim, s21_xlim, s21_ylim, s22_xlim, s22_ylim)
         title = ['(400-800MHz)', '(0-1GHz)']
         s11_xlim = [[0.4,0.8], [0,1]]
@@ -734,7 +734,7 @@ if len(dBm40_filenames) == 2:
 
 if txt_sim_filenames == [] :
     if __name__ == "__main__":
-        print 'No simulated text files to plot'
+        print('No simulated text files to plot')
 else:
     if __name__ == "__main__":
         xlim = [[0.4, 0.8]]

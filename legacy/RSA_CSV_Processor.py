@@ -16,12 +16,12 @@ File Selection Module:
 In this module, the filenames to be compared will be entered by the user, then the full file-
 paths will be generated as "filepath" and "filepath1".
 '''
-infile=input("\nPlease enter filename of source "ON" to initiate the process:\n")
+infile=input("\nPlease enter filename of source 'ON' to initiate the process:\n")
 #infile="GBO_Feed9_LNAB_HOT.csv"
 filepath=base+infile
 
 
-infile=input("\nPlease enter filename of source "OFF" to compare data:\n")
+infile1=input("\nPlease enter filename of source 'OFF' to compare data:\n")
 #infile1="GBO_Feed9_LNAB_COLD.csv"
 filepath1=base+infile1
 
