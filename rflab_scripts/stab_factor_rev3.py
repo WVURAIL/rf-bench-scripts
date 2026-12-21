@@ -78,19 +78,19 @@ mag_S12_board2_side1_box_dB_list_nparray = 10**(S12_board2_side1_box_dB_list_npa
 mag_S22_board2_side1_box_dB_list_nparray = 10**(S22_board2_side1_box_dB_list_nparray/20)
 
 
-mag_S11_board1_side1_dB_list_nparray_avg = np.zeros(len(board2)/20)
+mag_S11_board1_side1_dB_list_nparray_avg = np.zeros(len(board2)//20)
 x = 0
 i = 0
-while i < (len(board2)/20):
+while i < (len(board2)//20):
     mag_S11_board1_side1_dB_list_nparray_avg[i] = np.mean(mag_S11_board1_side1_dB_list_nparray[x:x+19]) #this works but I think I need to average them before I solve for the magnitude 4/15/16
     x += 20
     i += 1
 
 #SOLVE FOR THE STABILITY FACTOR - K
-board1_side1_stab_factor = antpy.CalcStabFactor(mag_S11_board1_side1_dB_list_nparray,mag_S21_board1_side1_dB_list_nparray,mag_S12_board1_side1_dB_list_nparray,mag_S22_board1_side1_dB_list_nparray)
+board1_side1_stab_factor = antpy.CalcKStabFactor(mag_S11_board1_side1_dB_list_nparray,mag_S21_board1_side1_dB_list_nparray,mag_S12_board1_side1_dB_list_nparray,mag_S22_board1_side1_dB_list_nparray)
 
 
-board2_side1_stab_factor = antpy.CalcStabFactor(mag_S11_board2_side1_box_dB_list_nparray,mag_S21_board2_side1_box_dB_list_nparray,mag_S12_board2_side1_box_dB_list_nparray,mag_S22_board2_side1_box_dB_list_nparray)
+board2_side1_stab_factor = antpy.CalcKStabFactor(mag_S11_board2_side1_box_dB_list_nparray,mag_S21_board2_side1_box_dB_list_nparray,mag_S12_board2_side1_box_dB_list_nparray,mag_S22_board2_side1_box_dB_list_nparray)
 
 #PLOT THE STABILITY FACTOR - K
 plt.plot(S_freq_meas_nparray/1e9,board1_side1_stab_factor, label = 'board1')

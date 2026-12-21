@@ -576,7 +576,7 @@ def CalcComplexImpedance(real, imag):
 
 
 # can only be used for one file, this worked in the program hirax_balun_v.4_cutboard.py 6/20/16
-def CalcKStabFactor(mag_s11, mag_s21, mag_s12, mag_s22, s11, s21, s12, s22):
+def CalcKStabFactor(mag_s11, mag_s21, mag_s12, mag_s22, s11=None, s21=None, s12=None, s22=None):
     mag_delta = mag_s11*mag_s22 - mag_s12*mag_s21
     k_numerator = 1 - mag_s11**2 - mag_s22**2 + mag_delta**2
     s12timess21_mag = mag_s12*mag_s21
