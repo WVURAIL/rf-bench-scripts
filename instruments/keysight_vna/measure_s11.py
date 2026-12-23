@@ -66,10 +66,12 @@ def execute_measurement(start_freq, stop_freq):
                 filename=f"{serial_num_1}", dir=f"{TOUCHSTONE_DIR}")
 
         # plot a smith chart of s11
+            plt.figure()
             nw2.plot_s_smith()
             plt.title(f"{serial_num_1} Smith Chart")
             plt.savefig(
                 os.path.join(SMITH_PLOT_DIR, f"{serial_num_1}.jpg"))
+            plt.close()
 
             print("Please Connect VNA to P2!")
             z = input("Please Connect VNA to P2!Press enter when Finished: ")
@@ -88,10 +90,12 @@ def execute_measurement(start_freq, stop_freq):
                 filename=f"{serial_num_2}", dir=f"{TOUCHSTONE_DIR}")
 
         # plot a smith chart of s11
+            plt.figure()
             nw2.plot_s_smith()
             plt.title(f"{serial_num_2} Smith Chart")
             plt.savefig(
                 os.path.join(SMITH_PLOT_DIR, f"{serial_num_2}.jpg"))
+            plt.close()
 
         i = input("Finished? Press 0. Test another antenna? Press 1 : ")
         if i == '1':

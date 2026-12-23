@@ -12,7 +12,7 @@ Python 3.12 or newer. From this folder:
 python -m pip install -r requirements.txt
 ```
 
-`python <script> --help` lists the options of a script.
+`python <script> --help` lists the options of the Keysight scripts, `hp8970a.py` and the first five plotting scripts.
 
 ## Control an instrument
 
@@ -31,7 +31,7 @@ The first four scripts read every matching file in the folder given with `-dir`,
 
 | Script | Plots | Files it reads |
 | --- | --- | --- |
-| [logmag.py](plotting/logmag.py) | Gain and reflection in dB | `*.s2p`, and simulated `*sim.s2p` |
+| [logmag.py](plotting/logmag.py) | Gain and reflection in dB. With exactly two `*-40dBm*.s2p` files, also the difference of their gains | `*.s2p`, and simulated `*sim.s2p` and `*gain*.txt` |
 | [smith.py](plotting/smith.py) | Smith charts | `*L.s2p`, and simulated `*Real_Imag.s2p` |
 | [stability.py](plotting/stability.py) | Whether an amplifier is stable or could oscillate: the K and Mu factors | `*L.s2p`, and simulated `*Real_Imag.s2p` |
 | [noise_figure.py](plotting/noise_figure.py) | Noise figure and gain | `*hp8970b_nf.npy` from `hp8970a.py`, and simulated `*nf2.txt` |

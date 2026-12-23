@@ -34,14 +34,14 @@ gain_ylim = args.set_gain_ylim
 dir = os.path.expanduser(args.set_directory) #the directory where all of your files are located and where the pdf's and jpeg's are saved
 dir_length = len(dir)
 
-sim_nf_filenames = sorted(glob.glob(dir + '/*nf2.txt'))#make a list of the simulated noise figure files
-meas_nf_filenames = sorted(glob.glob(dir + '/*hp8970b_nf.npy'))#make a list of the measured noise figure files
+sim_nf_filenames = sorted(glob.glob(dir + '/*nf2.txt'), key = str.lower)#make a list of the simulated noise figure files
+meas_nf_filenames = sorted(glob.glob(dir + '/*hp8970b_nf.npy'), key = str.lower)#make a list of the measured noise figure files
 
 if args.set_cal_component is not None :
     minicircuit_component = args.set_cal_component
     if args.set_cal_directory is None :
         parser.error('-cal also needs -cal_dir, the folder with the files of that component')
-    cal_nf_filenames = sorted(glob.glob(os.path.expanduser(args.set_cal_directory) + '/*nf_sim.txt'))
+    cal_nf_filenames = sorted(glob.glob(os.path.expanduser(args.set_cal_directory) + '/*nf_sim.txt'), key = str.lower)
     if cal_nf_filenames == [] :
         parser.error('no *nf_sim.txt file in ' + args.set_cal_directory)
 else:

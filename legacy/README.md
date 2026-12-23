@@ -5,9 +5,9 @@ The current scripts are listed in the [main README](../README.md).
 
 | Script | What it did | Use now |
 | --- | --- | --- |
-| `VNA_LAN_Data_Transfer.py`, `VNA_LAN_Upgrade_Data_Transfer.py` | Saved a measurement on a FieldFox network analyzer and copied it over the network | [Keysight scripts](../instruments/keysight_vna/) |
+| `VNA_LAN_Data_Transfer.py`, `VNA_LAN_Upgrade_Data_Transfer.py` | Copied measurements saved on a FieldFox network analyzer over the network and plotted them | [Keysight scripts](../instruments/keysight_vna/) |
 | `VNA_USB_U2.py`, `VNA_USB_Upgrade_Data_Transfer.py` | Copied amplifier measurements from a USB drive and plotted them | `logmag.py` |
-| `VNA_USB_Data_Transfer.py` | Plotted two measurements on a USB drive | `logmag.py` |
+| `VNA_USB_Data_Transfer.py` | Plotted a measurement on a USB drive | `logmag.py` |
 | `multi_LNAgraph_comp_all.py`, `singular_s2p_read.py` | Compared the measurements of two amplifiers | `logmag.py` |
 | `RSA_CSV_Processor.py` | Worked out a noise figure from two spectrum analyzer recordings, with the noise source on and off | |
 | `stab_factor_rev3.py` | Plotted the stability of two amplifiers. It uses only the sizes of the S-parameters, so its K factor is approximate | `stability.py` |

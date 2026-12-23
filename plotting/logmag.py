@@ -50,16 +50,16 @@ s22_ylim_0to1 = args.set_s22_ylim_0to1
 dir = os.path.expanduser(args.set_directory) #the directory where all of your files are located and where the pdf's and jpeg's are saved
 dir_length = len(dir)
 
-txt_sim_filenames = sorted(glob.glob(dir + '/*gain*.txt'))#make a list of the simulated s-parameter text files
-sim_filenames = sorted(glob.glob(dir + '/*sim.s2p'))#make a list of the simulated s-parameter files
-meas_filenames = sorted(glob.glob(dir + '/*.s2p'))#make a list of the measured s-parameter files
-dBm40_filenames = sorted(glob.glob(dir + '/*-40dBm*.s2p'))#make a list of the measured s-parameter files when the power was set to -40dBm
+txt_sim_filenames = sorted(glob.glob(dir + '/*gain*.txt'), key = str.lower)#make a list of the simulated s-parameter text files
+sim_filenames = sorted(glob.glob(dir + '/*sim.s2p'), key = str.lower)#make a list of the simulated s-parameter files
+meas_filenames = [f for f in sorted(glob.glob(dir + '/*.s2p'), key = str.lower) if f not in sim_filenames]#make a list of the measured s-parameter files
+dBm40_filenames = sorted(glob.glob(dir + '/*-40dBm*.s2p'), key = str.lower)#make a list of the measured s-parameter files when the power was set to -40dBm
 
 if args.set_cal_component is not None :
     minicircuit_component = args.set_cal_component
     if args.set_cal_directory is None :
         parser.error('-cal also needs -cal_dir, the folder with the files of that component')
-    cal_nf_filenames = sorted(glob.glob(os.path.expanduser(args.set_cal_directory) + '/*.s2p'))
+    cal_nf_filenames = sorted(glob.glob(os.path.expanduser(args.set_cal_directory) + '/*.s2p'), key = str.lower)
     if cal_nf_filenames == [] :
         parser.error('no .s2p file in ' + args.set_cal_directory)
 else:
@@ -100,6 +100,11 @@ def read_sparam_data_txt(filename):
 
 def gen_logmag_plot(freq, sparam, y_label, title, label):
     skplt.plot_rectangular(freq, sparam, x_label = 'Frequency (GHz)', y_label = y_label, title = title, label = label)
+
+def plot_cal_component(s, title) :
+    if cal_nf_filenames != None :
+        sparam, freq = read_sparam_data(cal_nf_filenames[0], s)
+        gen_logmag_plot(freq, sparam, s.upper() + ' (dB)', title, label = str(minicircuit_component))
 
 def plot_gain_sim_txt(filename, xlim, ylim):
     freq, gain = read_sparam_data_txt(filename)
@@ -357,6 +362,7 @@ def plot_logmag_data_meas_sim(meas_filenames, sim_filenames, s11_xlim, s11_ylim,
         gen_logmag_plot(freq_sim, s11_sim, 'S11 (dB)', 'S11', label = label) #plot s11 sim
         x += 1
         z += 1
+    plot_cal_component('s11', 'S11')
     ax = plt.gca()
     ax.set_xlim(s11_xlim)
     ax.set_ylim(s11_ylim)
@@ -388,6 +394,7 @@ def plot_logmag_data_meas_sim(meas_filenames, sim_filenames, s11_xlim, s11_ylim,
         gen_logmag_plot(freq_sim, s12_sim, 'S12 (dB)', 'S12', label = label) #plot s12 sim
         x += 1
         z += 1
+    plot_cal_component('s12', 'S12')
     ax = plt.gca()
     ax.set_xlim(s12_xlim)
     ax.set_ylim(s12_ylim)
@@ -419,6 +426,7 @@ def plot_logmag_data_meas_sim(meas_filenames, sim_filenames, s11_xlim, s11_ylim,
         gen_logmag_plot(freq_sim, s21_sim, 'S21 (dB)', 'S21', label = label) #plot s21 sim
         x += 1
         z += 1
+    plot_cal_component('s21', 'S21')
     ax = plt.gca()
     ax.set_xlim(s21_xlim)
     ax.set_ylim(s21_ylim)
@@ -450,6 +458,7 @@ def plot_logmag_data_meas_sim(meas_filenames, sim_filenames, s11_xlim, s11_ylim,
         gen_logmag_plot(freq_sim, s22_sim, 'S22 (dB)', 'S22', label = label) #plot s22 sim
         x += 1
         z += 1
+    plot_cal_component('s22', 'S22')
     ax = plt.gca()
     ax.set_xlim(s22_xlim)
     ax.set_ylim(s22_ylim)
@@ -484,6 +493,7 @@ def plot_logmag_data_freq_range_meas_sim(meas_filenames, sim_filenames, s11_xlim
         gen_logmag_plot(freq_sim, s11_sim, 'S11 (dB)', 'S11 ' + title, label = label) #plot s11 sim
         x += 1
         z += 1
+    plot_cal_component('s11', 'S11 ' + title)
     ax = plt.gca()
 
     ax.set_xlim(s11_xlim)
@@ -516,6 +526,7 @@ def plot_logmag_data_freq_range_meas_sim(meas_filenames, sim_filenames, s11_xlim
         gen_logmag_plot(freq_sim, s12_sim, 'S12 (dB)', 'S12 ' + title, label = label) #plot s11 sim
         x += 1
         z += 1
+    plot_cal_component('s12', 'S12 ' + title)
     ax = plt.gca()
 
     ax.set_xlim(s12_xlim)
@@ -548,6 +559,7 @@ def plot_logmag_data_freq_range_meas_sim(meas_filenames, sim_filenames, s11_xlim
         gen_logmag_plot(freq_sim, s21_sim, 'S21 (dB)', 'S21 ' + title, label = label) #plot s11 sim
         x += 1
         z += 1
+    plot_cal_component('s21', 'S21 ' + title)
     ax = plt.gca()
 
     ax.set_xlim(s21_xlim)
@@ -580,6 +592,7 @@ def plot_logmag_data_freq_range_meas_sim(meas_filenames, sim_filenames, s11_xlim
         gen_logmag_plot(freq_sim, s22_sim, 'S22 (dB)', 'S22 ' + title, label = label) #plot s11 sim
         x += 1
         z += 1
+    plot_cal_component('s22', 'S22 ' + title)
     ax = plt.gca()
 
     ax.set_xlim(s22_xlim)

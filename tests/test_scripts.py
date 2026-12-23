@@ -67,37 +67,64 @@ class InTemporaryFolder(unittest.TestCase):
 
 class PlottingTests(InTemporaryFolder):
     def curves(self, script, *args):
-        """Run a script and return {title: {label: first value}}. The file list comes back in reverse."""
-        seen, real, listing = {}, skplt.plot_rectangular, glob.glob
+        """Run a script and return {title: [(label, first value, points)]}. The file list comes back in reverse."""
+        seen, rectangular, smith, listing = {}, skplt.plot_rectangular, skplt.plot_smith, glob.glob
 
-        def record(x, y, *a, **k):
-            seen.setdefault(k["title"], {})[k["label"]] = float(np.real(y[0]))
-            return real(x, y, *a, **k)
+        def record_rectangular(x, y, *a, **k):
+            seen.setdefault(k["title"], []).append((k["label"], round(float(y[0]), 3), len(y)))
+            return rectangular(x, y, *a, **k)
 
-        with mock.patch.object(skplt, "plot_rectangular", record), \
+        def record_smith(s, *a, **k):
+            seen.setdefault(k["title"], []).append((k["label"], complex(np.round(s[0], 3)), len(s)))
+            with mock.patch.object(skplt, "plot_rectangular", rectangular):       # plot_smith uses it too
+                return smith(s, *a, **k)
+
+        with mock.patch.object(skplt, "plot_rectangular", record_rectangular), \
+                mock.patch.object(skplt, "plot_smith", record_smith), \
                 mock.patch.object(glob, "glob", lambda *a, **k: sorted(listing(*a, **k), reverse=True)):
             run(ROOT / "plotting" / script, "-dir", self.folder, *args)
         return seen
 
     def test_labels_follow_the_alphabetical_order_of_the_files(self):
         self.save("amp1_L", amplifier(10))
-        self.save("amp2_L", amplifier(100))
-        gains = self.curves("logmag.py", "-label", "first", "second")["S21"]
-        self.assertAlmostEqual(gains["first"], 20, places=3)
-        self.assertAlmostEqual(gains["second"], 40, places=3)
+        self.save("Board2_L", amplifier(100))         # a capital letter comes no earlier
+        labels = ("-label", "amp", "board")
+        self.assertEqual(self.curves("logmag.py", *labels)["S21"], [("amp", 20, 101), ("board", 40, 101)])
+        self.assertEqual(self.curves("smith.py", *labels)["S21 Smith"], [("amp", 10, 101), ("board", 100, 101)])
+        self.assertEqual([c[0] for c in self.curves("stability.py", *labels)["Stability Factor"]],
+                         ["amp", "amp", "board", "board"])
+        for name, offset in ("amp1", 1), ("Board2", 2):
+            np.save(self.folder / f"{name}_hp8970b_nf.npy", noise_table(offset))
+        self.assertEqual([c[:2] for c in self.curves("noise_figure.py", *labels)["Noise Figure (0-1GHz)"]],
+                         [("amp", 1.003), ("board", 2.003)])
+
+    def test_simulated_files(self):
+        self.save("amp1_L", amplifier(10))
+        self.save("amp_sim", amplifier(100))
+        self.save("part", amplifier(1000), "part")
+        seen = self.curves("logmag.py", "-label", "measured", "simulated",
+                           "-cal", "ZX60-P33ULN+", "-cal_dir", self.folder / "part")
+        gains = [("measured", 20, 101), ("simulated", 40, 101), ("ZX60-P33ULN+", 60, 101)]
+        for title in "S21", "S21 (400-800MHz)", "S21 (0-1GHz)":
+            self.assertEqual(seen[title], gains)
+        self.assertEqual([c[1] for c in seen["S11"]], [-10.458] * 3)
         self.assertIn("S21.pdf", self.plots())
 
     def test_stability_and_smith_plots(self):
         self.save("amp1_L", amplifier(10))
-        run(ROOT / "plotting" / "stability.py", "-dir", self.folder)
-        run(ROOT / "plotting" / "smith.py", "-dir", self.folder)
+        seen = self.curves("stability.py", "-label", "amp")
+        self.assertEqual(seen["Stability Factor"], [("amp", 1.956, 101), ("amp", 3.872, 101)])       # Mu, K
+        seen = self.curves("smith.py", "-label", "amp", "-freq", 1, 2)
+        for name, value in ("S11", 0.3), ("S12", 0.01), ("S21", 10), ("S22", 0.4j):
+            self.assertEqual(seen[f"{name} Smith"], [("amp", value, 101)])
+            self.assertEqual(seen[f"{name} Smith (1-2GHz)"], [("amp", value, 17)])
         self.assertLessEqual({"Stability_Factor.pdf", "S11_Smith.pdf"}, self.plots())
 
     def test_calibration_component(self):
         self.save("amp1_L", amplifier(10))
         self.save("part", amplifier(1000), "part")
-        gains = self.curves("logmag.py", "-label", "amp", "-cal", "ZX60-P33ULN+", "-cal_dir", self.folder / "part")
-        self.assertAlmostEqual(gains["S21"]["ZX60-P33ULN+"], 60, places=3)
+        seen = self.curves("logmag.py", "-label", "amp", "-cal", "ZX60-P33ULN+", "-cal_dir", self.folder / "part")
+        self.assertEqual(seen["S21"], [("amp", 20, 101), ("ZX60-P33ULN+", 60, 101)])
         with self.assertRaises(SystemExit):
             run(ROOT / "plotting" / "logmag.py", "-dir", self.folder, "-cal", "ZX60-P33ULN+")
 
@@ -106,14 +133,16 @@ class PlottingTests(InTemporaryFolder):
         (self.folder / "part_nf_sim.txt").write_text("freq nf\n1e7 0.3\n1e9 0.4\n")
         seen = self.curves("noise_figure.py", "-label", "amp", "-xlim", "0", "1",
                            "-cal", "ZX60-P33ULN+", "-cal_dir", self.folder)
-        self.assertAlmostEqual(seen["Noise Figure"]["amp"], 0.5 + 1e7 / 3e9)
-        self.assertAlmostEqual(seen["Noise Figure"]["ZX60-P33ULN+ sim"], 0.3)
+        self.assertEqual(sorted(c[:2] for c in seen["Noise Figure"]), [("ZX60-P33ULN+ sim", 0.3), ("amp", 0.503)])
         self.assertIn("Noise_Figure.pdf", self.plots())
 
     def test_plot_s2p(self):
         self.save("amp1", amplifier(10))
-        run(ROOT / "plotting" / "plot_s2p.py", "-f", self.folder / "amp1.s2p", "-freq", 4e8, 8e8)
+        run(ROOT / "plotting" / "plot_s2p.py", "-f", self.folder / "amp1.s2p", "-freq", 4e8, 8e8, "-db", -20, 30, "-label", "Board 7")
         self.assertIn("amp1.s2p.pdf", self.plots())
+        self.assertEqual((plt.gca().get_xlim(), plt.gca().get_ylim()), ((4e8, 8e8), (-20, 30)))
+        self.assertEqual({t.get_text() for t in plt.gca().get_legend().get_texts()},
+                         {f"Board 7, S{m}{n}" for m in (1, 2) for n in (1, 2)})
 
     def test_antenna_range_plots(self):
         freq, angle = np.linspace(0.4, 1.0, 61), np.arange(0, 360, 5)
@@ -121,6 +150,8 @@ class PlottingTests(InTemporaryFolder):
                                            "S21": 1 + 0.5 * np.cos(np.radians(angle))[:, None] * np.ones(freq.size)})
         with contextlib.chdir(self.folder):
             run(ROOT / "plotting" / "antpy.py", self.folder / "horn")
+        self.assertLessEqual({"horn_s11_plot.pdf", "horn_s11_plot_zoom.pdf", "horn_s11_smith.pdf"}, self.plots())
+        self.assertEqual(len([p for p in self.plots() if "s21_pattern" in p]), 2)
 
 
 class PretendAnalyzer:
@@ -149,7 +180,7 @@ class PretendAnalyzer:
 
 
 class KeysightTests(InTemporaryFolder):
-    def measure(self, script, answers, *options):
+    def measure(self, script, answers, *options, folder=True):
         analyzer, libraries = PretendAnalyzer(), []
 
         def manager(*library):
@@ -161,32 +192,57 @@ class KeysightTests(InTemporaryFolder):
         self.addCleanup(sys.modules.pop, "vna_control", None)
         with mock.patch.dict(sys.modules, {"pyvisa": types.SimpleNamespace(ResourceManager=manager)}), \
                 mock.patch("time.sleep"), mock.patch("builtins.input", lambda prompt="": next(answers)):
-            run(KEYSIGHT / script, "--folder", self.folder, *options)
+            run(KEYSIGHT / script, *(["--folder", self.folder] if folder else []), *options)
         return analyzer, libraries
 
     def test_two_port_results_go_in_the_right_places(self):
         analyzer, libraries = self.measure("measure_two_port_s_paramters.py", ["y", "LNA7", "", "0"], "--start", 4e8, "--stop", 8e8)
         self.assertEqual(libraries, [()])
         self.assertIn("SENSe:FREQuency:STARt 400000000.0", analyzer.writes)
+        self.assertIn("SOURce:POWer:ALC:MODE LOW", analyzer.writes)
         result = rf.Network(str(self.folder / "Touchstone_Files" / "LNA7.s2p"))
         v = analyzer.VALUES
         np.testing.assert_allclose(result.s[2], [[v["S11"], v["S12"]], [v["S21"], v["S22"]]])
         np.testing.assert_allclose(result.f[[0, -1]], [4e8, 8e8])
 
     def test_antenna_results_for_both_ports(self):
-        analyzer, libraries = self.measure("measure_s11.py", ["y", "ANT1", "", "", "0"], "--visa-library", "visa64.dll")
-        self.assertEqual(libraries, [("visa64.dll",)])
-        for port in ("ANT1_P1", "ANT1_P2"):
+        charts, real = {}, plt.savefig
+
+        def record(name, *a, **k):
+            charts[pathlib.Path(name).name] = [line.get_label() for line in plt.gca().get_lines() if "S11" in line.get_label()]
+            return real(name, *a, **k)
+
+        with mock.patch.object(plt, "savefig", record):
+            analyzer, libraries = self.measure("measure_s11.py", ["y", "ANT1", "", "", "1", "y", "ANT2", "", "", "0"],
+                                               "--visa-library", "visa64.dll")
+        self.assertEqual(libraries, [("visa64.dll",)] * 2)
+        for port in ("ANT1_P1", "ANT1_P2", "ANT2_P1", "ANT2_P2"):
+            self.assertEqual(charts[f"{port}.jpg"], [f"{port}, S11"])
             result = rf.Network(str(self.folder / "Touchstone_Files" / f"{port}.s1p"))
             np.testing.assert_allclose(result.s[:, 0, 0], analyzer.VALUES["S11"])
             self.assertTrue((self.folder / "Smith_Charts" / f"{port}.jpg").exists())
+
+
+    def test_defaults(self):
+        with contextlib.chdir(self.folder):
+            analyzer, libraries = self.measure("measure_s11.py", ["y", "ANT1", "", "", "0"], folder=False)
+            two_port, _ = self.measure("measure_two_port_s_paramters.py", ["y", "LNA7", "", "0"], folder=False)
+        self.assertEqual(libraries, [("C:\\Windows\\System32\\visa64.dll",)])
+        for writes in analyzer.writes, two_port.writes:
+            self.assertLessEqual({"SENSe:FREQuency:STARt 10000000.0", "SENSe:FREQuency:STOp 2000000000.0"}, set(writes))
+        saved = {p.name for p in self.folder.rglob("*.s*p") if "C:\\Users\\RadioLab\\Desktop\\Testing\\" in str(p)}
+        self.assertEqual(saved, {"ANT1_P1.s1p", "ANT1_P2.s1p", "LNA7.s2p"})
 
 
 class NoiseFigureMeterTests(InTemporaryFolder):
     def test_sweep_through_a_pretend_converter(self):
         server = socket.create_server(("127.0.0.1", 0))
         self.addCleanup(server.close)
-        commands = []
+        commands, places = [], []
+
+        def connect(s, place):
+            places.append(place)
+            return real(s, server.getsockname())
 
         def answer():
             connection, _ = server.accept()
@@ -199,8 +255,9 @@ class NoiseFigureMeterTests(InTemporaryFolder):
 
         threading.Thread(target=answer, daemon=True).start()
         real = socket.socket.connect
-        with mock.patch.object(socket.socket, "connect", lambda s, place: real(s, server.getsockname()), create=True):
+        with mock.patch.object(socket.socket, "connect", connect, create=True):
             run(ROOT / "instruments" / "hp8970a.py", self.folder / "amp.npy", "--start", 3e7, "--stop", 3e7, "--address", 9)
+        self.assertEqual(places, [("10.10.10.137", 1234)])
         np.testing.assert_allclose(np.load(self.folder / "amp.npy"), [[3e7, 20, 1.5]])
         self.assertIn("++addr 9", commands)
         self.assertIn("FR30000000.0HZ", commands)

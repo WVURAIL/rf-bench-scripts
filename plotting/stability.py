@@ -20,8 +20,8 @@ stab_ylim = args.set_stab_ylim
 dir = os.path.expanduser(args.set_directory) #the directory where all of your files are located and where the pdf's and jpeg's are saved
 dir_length = len(dir)
 
-sim_filenames = sorted(glob.glob(dir + '/*Real_Imag.s2p'))#make a list of the simulated noise figure files
-meas_filenames = sorted(glob.glob(dir + '/*L.s2p'))#make a list of the measured noise figure files
+sim_filenames = sorted(glob.glob(dir + '/*Real_Imag.s2p'), key = str.lower)#make a list of the simulated noise figure files
+meas_filenames = sorted(glob.glob(dir + '/*L.s2p'), key = str.lower)#make a list of the measured noise figure files
 
 
 def read_realimag_data(filename, s):
