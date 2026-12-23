@@ -7,7 +7,7 @@ import argparse
 
 parser = argparse.ArgumentParser()
 parser.add_argument('-label', '--plt_label', nargs = '+', action = 'store', type = str, default = None, help = 'Labels for the plot legend. List them without quotes or parentheses and do not separate them with commas. The files are read in alphabetically, so put these in the same order the files will be read, e.g. -label label1 label2 label3. If you set this to auto (e.g. -label auto) than the plots will be labeled with the filenames')
-parser.add_argument('-f', '--filename', action = 'store', type = str , default = '~/Desktop', help = 'The directory that the files are located. This is also the directory the files will be saved.')
+parser.add_argument('-f', '--filename', action = 'store', type = str , required = True, help = 'The .s2p file to plot. The plot is saved beside it as a pdf.')
 parser.add_argument('-freq', '--set_freq', nargs = '+', action = 'store', type = float, default = None, help = 'Sets the minimum and maximum x values that are plotted. List them without quotes or parentheses and do not separate them with commas, e.g. -freq 400000000 800000000')
 parser.add_argument('-db', '--set_db_scale', nargs = '+', action = 'store', type = float, default = None, help = 'Sets the minimum and maximum x values that are plotted. List them without quotes or parentheses and do not separate them with commas, e.g. -db -20 20')
 args = parser.parse_args()

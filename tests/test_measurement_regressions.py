@@ -15,7 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 class OnePortWorkflowTests(unittest.TestCase):
     def setUp(self):
-        self.source = REPO_ROOT / "scripts" / "measure_s11.py"
+        self.source = REPO_ROOT / "instruments" / "keysight_vna" / "measure_s11.py"
         self.tree = ast.parse(self.source.read_text(), filename=str(self.source))
 
     def run_fragment(self, nodes, namespace):
@@ -40,7 +40,7 @@ class OnePortWorkflowTests(unittest.TestCase):
         os_imports = [node for node in self.tree.body
                       if isinstance(node, ast.Import)
                       and any(alias.name == "os" for alias in node.names)]
-        control_source = REPO_ROOT / "scripts" / "vna_control.py"
+        control_source = REPO_ROOT / "instruments" / "keysight_vna" / "vna_control.py"
         control_tree = ast.parse(control_source.read_text(), filename=str(control_source))
         measurement_helper = next(node for node in control_tree.body
                                   if isinstance(node, ast.FunctionDef)

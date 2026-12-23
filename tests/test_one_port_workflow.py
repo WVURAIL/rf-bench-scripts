@@ -2,7 +2,7 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "instruments", "keysight_vna"))
 sys.path.insert(0, os.path.dirname(__file__))
 
 import mock_instrument as mock

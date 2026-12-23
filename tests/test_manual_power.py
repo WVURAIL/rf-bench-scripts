@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ManualPowerTests(unittest.TestCase):
     def test_manual_power_does_not_prompt_or_discard_the_supplied_value(self):
-        for filename in ("scripts/vna_control.py",):
+        for filename in ("instruments/keysight_vna/vna_control.py",):
             for nominal_power in (-12, -15):
                 with self.subTest(filename=filename, nominal_power=nominal_power):
                     source = ROOT / filename

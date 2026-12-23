@@ -1,50 +1,39 @@
-# keysight_network_analyser_control
-Scripts to control and extract data from a Keysight Network Analyser
+# Keysight network analyzer
 
-Currently only supports Windows
+These scripts measure S-parameters with a Keysight FieldFox network analyzer. They were written for Windows.
 
-## Python dependencies
+| Script | What it measures |
+| --- | --- |
+| `measure_s11.py` | S11 of both ports of an antenna |
+| `measure_two_port_s_paramters.py` | S11, S12, S21 and S22 of a two-port device |
 
-Python 3.12 or newer, with these minimum package versions (`pip install -r requirements.txt`):
+`vna_control.py` has the functions that both use.
 
-```
-matplotlib>=3.8
-numpy>=1.26
-PyVISA>=1.14
-scikit-rf>=0.31
-```
+## Install the VISA library
 
-The scripts were checked with these minimum versions and with matplotlib 3.11, numpy 2.5, PyVISA 1.16 and scikit-rf 2.3.
+The scripts need a VISA library to reach the analyzer. Use one of these:
 
-## Install VISA libraries 
+- [Keysight IO Libraries Suite](https://www.keysight.com/us/en/lib/software-detail/computer-software/io-libraries-suite-downloads-2175637.html)
+- NI-VISA for [Windows and macOS](https://pyvisa.readthedocs.io/en/latest/faq/getting_nivisa.html#faq-getting-nivisa) or [Linux](https://www.ni.com/en-us/support/downloads/drivers/download.ni-linux-device-drivers.html#409880)
 
-Can be downloaded and installed from 
-keysight  [here](https://www.keysight.com/us/en/lib/software-detail/computer-software/io-libraries-suite-downloads-2175637.html) 
+Then install the Python packages, as in the [main README](../../README.md#install).
 
-or can install NI-VISA:
-- Windows/macOS [here](https://pyvisa.readthedocs.io/en/latest/faq/getting_nivisa.html#faq-getting-nivisa)
-- Linux [here](https://www.ni.com/en-us/support/downloads/drivers/download.ni-linux-device-drivers.html#409880) and [instructions here](https://www.ni.com/en-us/support/documentation/supplemental/18/downloading-and-installing-ni-driver-software-on-linux-desktop.html) 
+## Measure
 
-In the scripts edit  path to the appropraite library file
+Connect the analyzer, start a script from this folder, and follow its questions:
 
-```
-VISA_LIB_FILE_PATH = "C:\\Windows\\System32\\visa64.dll"
-```
-## Current scripts 
-
-- `measure_s11.py`
-- `measure_two_port_s_parameters.py`
-- 
-## Usage
-
-Edit the parent directory where files and plots will be stored:
-```
-PARENT_DIR = "C:\\Users\\username\\Desktop\\workingdirectory\\"
-```
-Run script:
-```
-python ./measure_two_port_s_parameters
+```sh
+python measure_two_port_s_paramters.py --folder C:\Users\me\measurements
 ```
 
-### TODO 
-- linux support
+| Option | What it sets | Without it |
+| --- | --- | --- |
+| `--folder` | Where the results go | `C:\Users\RadioLab\Desktop\Testing\` |
+| `--start`, `--stop` | The frequency range in Hz | 10 MHz to 2 GHz |
+| `--visa-library` | The VISA library file | `measure_s11.py` uses `C:\Windows\System32\visa64.dll`. The two-port script lets PyVISA find one |
+
+The `.s1p` and `.s2p` files are saved in `Touchstone_Files`, and the Smith charts of `measure_s11.py` in `Smith_Charts`.
+
+The scripts use the first instrument that the library lists, so disconnect any others.
+
+Written by Pranav Sanghavi and Joseph Shepard in 2021. The originals are in [legacy/keysight_vna_2021](../../legacy/keysight_vna_2021/).

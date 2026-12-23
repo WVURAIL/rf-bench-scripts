@@ -77,9 +77,17 @@ def nfm_sweep(start=10e6, stop=1500e6, step=10e6, smoothing=2, address=8, ip='10
     
 
 if __name__ == "__main__":
-   import sys
-   filename = sys.argv[1]
-   data = nfm_sweep()
-   np.save(filename, data)
+   import argparse
+   parser = argparse.ArgumentParser(description="Sweep the HP 8970A noise figure meter. Saves frequency (Hz), gain (dB) and noise figure (dB).")
+   parser.add_argument("filename", help="the .npy file to save; noise_figure.py plots files whose names end in hp8970b_nf.npy")
+   parser.add_argument("--ip", default="10.10.10.137", help="address of the Prologix ethernet-GPIB converter (default %(default)s)")
+   parser.add_argument("--address", type=int, default=8, help="GPIB address of the meter (default %(default)s)")
+   parser.add_argument("--start", type=float, default=10e6, help="first frequency in Hz (default %(default)g)")
+   parser.add_argument("--stop", type=float, default=1500e6, help="last frequency in Hz (default %(default)g)")
+   parser.add_argument("--step", type=float, default=10e6, help="step in Hz (default %(default)g)")
+   args = parser.parse_args()
+   data = nfm_sweep(start=args.start, stop=args.stop, step=args.step, address=args.address, ip=args.ip)
+   np.save(args.filename, data)
+
    
    

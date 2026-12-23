@@ -7,6 +7,7 @@
 # @Date: 9/13/2021
 ###############################################
 
+import argparse
 import os
 
 import numpy as np
@@ -101,22 +102,30 @@ def execute_measurement(start_freq, stop_freq):
 
 
 if __name__ == "__main__":
-    # TODO : add argument parsers
-    start_freq = 1e7
-    stop_freq = 2e9
-    
+    parser = argparse.ArgumentParser(description="Measure S11 of both ports of an antenna with a Keysight network analyzer.")
+    parser.add_argument("--folder", default="C:\\Users\\RadioLab\\Desktop\\Testing\\",
+                        help="where the results are saved (default: %(default)s)")
+    parser.add_argument("--start", type=float, default=1e7, help="start frequency in Hz (default: %(default)g)")
+    parser.add_argument("--stop", type=float, default=2e9, help="stop frequency in Hz (default: %(default)g)")
+    parser.add_argument("--visa-library", default="C:\\Windows\\System32\\visa64.dll",
+                        help="the VISA library file (default: %(default)s)")
+    args = parser.parse_args()
+
+    start_freq = args.start
+    stop_freq = args.stop
+
     if start_freq > stop_freq:
         print("start frequency is greater than stop freq. fix and rerun")
         exit()
-       
-    VISA_LIB_FILE_PATH = "C:\\Windows\\System32\\visa64.dll"
-    PARENT_DIR = "C:\\Users\\RadioLab\\Desktop\\Testing\\"
 
-    PLOT_DIR = PARENT_DIR + "S11_Plots\\"
+    VISA_LIB_FILE_PATH = args.visa_library
+
+    # The empty last part keeps the separator at the end: the plot names are added straight to PLOT_DIR
+    PLOT_DIR = os.path.join(args.folder, "S11_Plots", "")
 
     vna.PLOT_DIR = PLOT_DIR
-    TOUCHSTONE_DIR = PARENT_DIR + "Touchstone_Files"
-    SMITH_PLOT_DIR = PARENT_DIR + "Smith_Charts\\"
+    TOUCHSTONE_DIR = os.path.join(args.folder, "Touchstone_Files")
+    SMITH_PLOT_DIR = os.path.join(args.folder, "Smith_Charts", "")
 
     # create appropriate dirs
     if not os.path.exists(PLOT_DIR):

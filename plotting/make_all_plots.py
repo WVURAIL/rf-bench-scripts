@@ -10,8 +10,6 @@ from matplotlib.pyplot import quiver
 from matplotlib import rcParams
 #from matplotlib.lines import Line2D            # for drawing smith chart
 
-#dir = sys.argv[0]
-#sparam_filenames = glob.glob('/Users/brittanyjohnstone/Desktop/Research/Kevin/WVU/' + dir + '/*L.txt')
 
 
 

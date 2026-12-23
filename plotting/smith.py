@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import glob
+import os
 import skrf.plotting as skplt
 import skrf as rf
 import argparse
@@ -14,11 +15,11 @@ args = parser.parse_args()
 plt_label = args.plt_label
 freq_lim = args.set_freq
 
-dir = args.set_directory #the directory where all of your files are located and where the pdf's and jpeg's are saved
+dir = os.path.expanduser(args.set_directory) #the directory where all of your files are located and where the pdf's and jpeg's are saved
 dir_length = len(dir)
 
-sim_filenames = glob.glob(dir + '/*Real_Imag.s2p')#make a list of the simulated noise figure files
-meas_filenames = glob.glob(dir + '/*L.s2p')#make a list of the measured noise figure files
+sim_filenames = sorted(glob.glob(dir + '/*Real_Imag.s2p'))#make a list of the simulated noise figure files
+meas_filenames = sorted(glob.glob(dir + '/*L.s2p'))#make a list of the measured noise figure files
 
 
 def read_realimag_data(filename, s):
