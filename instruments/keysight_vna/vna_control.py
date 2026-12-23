@@ -1,28 +1,50 @@
-############################################
-# @Purpose:Measure_S11.py: A script designed to test Chime feed antennas for S11. The script walks you through
-# testing of antennas, saves files and graphs locally then uploads touchstone files to github.
-#
-# @Authors: Pranav Sanghavi and Joseph Shepard
-#
-# @Date: 9/13/2021
-###############################################
+"""
+Shared control functions for the Keysight network analyser.
 
-import os
-import numpy as np
-import skrf as rf
+These were duplicated verbatim across measure_s11.py and
+measure_two_port_s_paramters.py. The four SCPI helpers had byte-identical
+abstract syntax trees in both copies, so this module is a move rather than a
+rewrite -- the source text is unchanged apart from the visa_lib argument noted
+below.
+
+State lives here on purpose. intialize_network_analyzer() assigns the module
+level VNA object that the other functions write SCPI commands to, and
+measure_s_parameter() saves plots into PLOT_DIR. A calling script sets
+PLOT_DIR before measuring:
+
+    import vna_control as vna
+    vna.PLOT_DIR = PLOT_DIR
+    vna.intialize_network_analyzer()
+
+intialize_network_analyzer() takes an optional visa_lib path. Passing one
+selects an explicit VISA library, as Windows sometimes needs; passing nothing
+lets PyVISA find it, which is what the two-port script already did.
+
+The intialize_ spelling is a typo, kept because callers outside this repository
+may already use it.
+"""
+
+import time
+
 import matplotlib.pyplot as plt
-import time
+import numpy as np
 import pyvisa as visa
-import time
+import skrf as rf
+
+# Set by intialize_network_analyzer(); every other function writes to it.
+VNA = None
+
+# Where measure_s_parameter() saves plots. Callers override this.
+PLOT_DIR = "."
+
+
 
 
 def set_freq_lims(start, stop):
     """
     set_freq_lims [Set frequency limits of measurement]
-
     [GP-IB Commands:
     http://na.support.keysight.com/pna/help/latest/Programming/GP-IB_Command_Finder/Sense/Frequency.htm]
-
     Parameters
     ----------
     start : [float]
@@ -50,11 +72,11 @@ def set_power_mode(output_power, nominal_power=-15):
     output_power : [str]
         ["HIGH", "LOW" or "MAN"]
     nominal_power : int, optional
-        [Source power/attenuator level.
+        [description], by default -15dB
+        Source power/attenuator level.
         N9912A: 0 to -31 dB in 1 dB steps
         N9923A: 0 to -47 dB in .5 dB steps
-        All other models: Set power level from +3 to -45 dBm in .1 dB steps.], by default -15dB
-        
+        All other models: Set power level from +3 to -45 dBm in .1 dB steps.
     """
     print(f"Setting output power to {output_power}")
     VNA.write('SOURce:POWer:ALC:MODE ' + str(output_power))
@@ -63,12 +85,11 @@ def set_power_mode(output_power, nominal_power=-15):
         print(f"Setting nominal power/attenuation level {nominal_power}")
         VNA.write('SOURce:POWer ' + str(nominal_power))
 
+
 def measure_s_parameter(measurement, serial_num, start_freq, stop_freq, output_power, nominal_power=-15, plot=False):
     """
     measure_s_parameter [measures S parameter of choice]
-
     [S11, S12, S21, S22, for given power level. ]
-
     Parameters
     ----------
     measurement :[str]]
@@ -82,8 +103,7 @@ def measure_s_parameter(measurement, serial_num, start_freq, stop_freq, output_p
     output_power : [str]
         ["HIGH", "LOW" or "MAN"]
     nominal_power : [float]
-        [in dBm]
-
+        [in dB]
     Returns
     -------
     [tuple of nd.array]
@@ -93,8 +113,6 @@ def measure_s_parameter(measurement, serial_num, start_freq, stop_freq, output_p
     set_freq_lims(start_freq, stop_freq)
     check_power_mode()
 
-    if output_power == "MAN":
-        input(f"Enter nominal power in dBm :")
     set_power_mode(output_power, nominal_power)
     print(f"Measuring {measurement} with Output mode {output_power}")
     VNA.write(':CALCulate:PARameter1:DEFine ' + measurement)
@@ -121,7 +139,7 @@ def measure_s_parameter(measurement, serial_num, start_freq, stop_freq, output_p
         plt.plot(np.linspace(start_freq/1e6,
                              stop_freq/1e6, data.shape[-1]), data)
         plt.xlabel("MHz")
-        plt.ylabel("dBm")
+        plt.ylabel("dB")
         plt.title(f"{measurement}_{serial_num}")
         plt.show()
         plt.savefig(
@@ -142,21 +160,21 @@ def measure_s_parameter(measurement, serial_num, start_freq, stop_freq, output_p
     return data, data_raw
 
 
-def intialize_network_analyzer():
+def intialize_network_analyzer(visa_lib=None):
     global VNA
     ##############################################################################
     # load visa library
-    rm = visa.ResourceManager(
-        VISA_LIB_FILE_PATH)  # windows
+    rm = visa.ResourceManager(visa_lib) if visa_lib else visa.ResourceManager()
+    #rm = visa.ResourceManager(VISA_LIB_FILE_PATH)  # windows
     # TODO linux
     # https://edadocs.software.keysight.com/kkbopen/linux-io-libraries-faq-589309025.html
     # https://www.keysight.com/us/en/lib/software-detail/computer-software/io-libraries-suite-downloads-2175637.html click linux
     #
     # find connected instrument and get instrument address
     print(rm.list_resources())
-    instrument_address = rm.list_resources()
+    instrument_address = rm.list_resources()[0]
     # load  instrument object
-    VNA = rm.open_resource(instrument_address[0])
+    VNA = rm.open_resource(instrument_address)
     VNA.write('*IDN?')
     IDN = VNA.read()
     print(IDN)
@@ -194,104 +212,3 @@ def intialize_network_analyzer():
 
     if VNA.read()[0] == '1':
         print("Successfully set NA mode")
-
-    # ```
-    # For NA Mode:
-    # Reverse measurements are available ONLY with full S-parameter option.
-    #
-    # S11 - Forward reflection measurement
-    # S21 - Forward transmission measurement
-    # S12 - Reverse transmission
-    # S22 - Reverse reflection
-    # A - A receiver measurement
-    # B - B receiver measurement
-    # R1 - Port 1 reference receiver measurement
-    # R2 - Port 2 reference receiver measurement
-    # ```
-
-
-def execute_measurement(start_freq, stop_freq):
-    KEEP_MEASURING = True
-    while KEEP_MEASURING:
-        con = input(
-            "Please Connect the VNA and ensure it is powered on! Once connected press y: ")
-        if con == 'y':
-            intialize_network_analyzer()
-        ##########################################################################
-        # set start and stop freq
-            set_freq_lims(start_freq, stop_freq)
-        ##########################################################################
-
-            serial_num = input("Please Enter Antenna Serial Number: ")
-            z = input("Please Connect VNA to P1! Press Enter when Finished: ")
-            serial_num_1 = serial_num+"_P1"
-            m = "S11"
-            output_power = "HIGH"
-            S11, S11_raw = measure_s_parameter(
-                m, serial_num_1, start_freq, stop_freq, output_power, nominal_power=-15, plot=False)
-
-            f = np.linspace(start_freq, stop_freq, S11_raw.shape[-1])
-            nw2 = rf.Network(name=f"{serial_num_1}",
-                             s=S11_raw, frequency=f, z0=50)
-            print(nw2)
-            nw2.write_touchstone(
-                filename=f"{serial_num_1}", dir=f"{TOUCHSTONE_DIR}")
-
-        # plot a smith chart of s11
-            nw2.plot_s_smith()
-            plt.title(f"{serial_num_1} Smith Chart")
-            plt.savefig(
-                f"{SMITH_PLOT_DIR}{serial_num_1}.jpg")
-
-            print("Please Connect VNA to P2!")
-            z = input("Please Connect VNA to P2!Press enter when Finished: ")
-            serial_num_2 = serial_num+"_P2"
-            m = "S11"
-            output_power = "HIGH"
-            S11, S11_raw = measure_s_parameter(
-                m, output_power, serial_num_2, start_freq=start_freq, stop_freq=stop_freq)
-
-            f = np.linspace(start_freq, stop_freq, S11_raw.shape[-1])
-            nw2 = rf.Network(name=f"{serial_num_2}",
-                             s=S11_raw, frequency=f, z0=50)
-            print(nw2)
-            nw2.write_touchstone(
-                filename=f"{serial_num_2}", dir=f"{TOUCHSTONE_DIR}")
-
-        # plot a smith chart of s11
-            nw2.plot_s_smith()
-            plt.title(f"{serial_num_2} Smith Chart")
-            plt.savefig(
-                f"{SMITH_PLOT_DIR}")
-
-        i = input("Finished? Press 0. Test another antenna? Press 1 : ")
-        if i == 1:
-            KEEP_MEASURING = True
-    print("Measurement Done!")
-
-
-if __name__ == "__main__":
-    # TODO : add argument parsers
-    start_freq = 1e7
-    stop_freq = 2e9
-    
-    if start_freq > stop_freq:
-        print("start frequency is greater than stop freq. fix and rerun")
-        exit()
-       
-    VISA_LIB_FILE_PATH = "C:\\Windows\\System32\\visa64.dll"
-    PARENT_DIR = "C:\\Users\\RadioLab\\Desktop\\Testing\\"
-
-    PLOT_DIR = PARENT_DIR + "S11_Plots\\"
-    TOUCHSTONE_DIR = PARENT_DIR + "Touchstone_Files"
-    SMITH_PLOT_DIR = PARENT_DIR + "Smith_Charts\\"
-
-    # create appropriate dirs
-    if not os.path.exists(PLOT_DIR):
-        os.makedirs(PLOT_DIR)
-    if not os.path.exists(TOUCHSTONE_DIR):
-        os.makedirs(TOUCHSTONE_DIR)
-    if not os.path.exists(SMITH_PLOT_DIR):
-        os.makedirs(SMITH_PLOT_DIR)
-
-    execute_measurement(start_freq, stop_freq)

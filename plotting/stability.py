@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import glob
+import os
 import skrf.plotting as skplt
 import skrf as rf
 import argparse
@@ -16,11 +17,11 @@ plt_label = args.plt_label
 stab_xlim = args.set_stab_xlim
 stab_ylim = args.set_stab_ylim
 
-dir = args.set_directory #the directory where all of your files are located and where the pdf's and jpeg's are saved
+dir = os.path.expanduser(args.set_directory) #the directory where all of your files are located and where the pdf's and jpeg's are saved
 dir_length = len(dir)
 
-sim_filenames = glob.glob(dir + '/*Real_Imag.s2p')#make a list of the simulated noise figure files
-meas_filenames = glob.glob(dir + '/*L.s2p')#make a list of the measured noise figure files
+sim_filenames = sorted(glob.glob(dir + '/*Real_Imag.s2p'), key = str.lower)#make a list of the simulated noise figure files
+meas_filenames = sorted(glob.glob(dir + '/*L.s2p'), key = str.lower)#make a list of the measured noise figure files
 
 
 def read_realimag_data(filename, s):

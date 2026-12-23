@@ -150,9 +150,9 @@ def intialize_network_analyzer():
     #
     # find connected instrument and get instrument address
     print(rm.list_resources())
-    instrument_address = rm.list_resources()
+    instrument_address = rm.list_resources()[0]
     # load  instrument object
-    VNA = rm.open_resource(instrument_address[0])
+    VNA = rm.open_resource(instrument_address)
     VNA.write('*IDN?')
     IDN = VNA.read()
     print(IDN)
