@@ -1,5 +1,5 @@
 ############################################
-# @Purpose:measure_two_port_s_paramters.py: A script measure 2 port S parameters. can easily be extended.
+# @Purpose:measure_two_port_s_parameters.py: A script measure 2 port S parameters. can easily be extended.
 #
 # @Authors: Pranav Sanghavi and Joseph Shepard
 #
@@ -52,7 +52,7 @@ def execute_measurement(start_freq, stop_freq):
         con = input(
             "Please Connect the VNAs and ensure it is powered on! Once connected press y: ")
         if con == 'y':
-            vna.intialize_network_analyzer(VISA_LIB_FILE_PATH)
+            vna.initialize_network_analyzer(VISA_LIB_FILE_PATH)
 
         ##########################################################################
         # set start and stop freq

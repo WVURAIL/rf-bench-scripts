@@ -2,26 +2,23 @@
 Shared control functions for the Keysight network analyser.
 
 These were duplicated verbatim across measure_s11.py and
-measure_two_port_s_paramters.py. The four SCPI helpers had byte-identical
+measure_two_port_s_parameters.py. The four SCPI helpers had byte-identical
 abstract syntax trees in both copies, so this module is a move rather than a
 rewrite -- the source text is unchanged apart from the visa_lib argument noted
 below.
 
-State lives here on purpose. intialize_network_analyzer() assigns the module
+State lives here on purpose. initialize_network_analyzer() assigns the module
 level VNA object that the other functions write SCPI commands to, and
 measure_s_parameter() saves plots into PLOT_DIR. A calling script sets
 PLOT_DIR before measuring:
 
     import vna_control as vna
     vna.PLOT_DIR = PLOT_DIR
-    vna.intialize_network_analyzer()
+    vna.initialize_network_analyzer()
 
-intialize_network_analyzer() takes an optional visa_lib path. Passing one
+initialize_network_analyzer() takes an optional visa_lib path. Passing one
 selects an explicit VISA library, as Windows sometimes needs; passing nothing
 lets PyVISA find it, which is what the two-port script already did.
-
-The intialize_ spelling is a typo, kept because callers outside this repository
-may already use it.
 """
 
 import time
@@ -31,7 +28,7 @@ import numpy as np
 import pyvisa as visa
 import skrf as rf
 
-# Set by intialize_network_analyzer(); every other function writes to it.
+# Set by initialize_network_analyzer(); every other function writes to it.
 VNA = None
 
 # Where measure_s_parameter() saves plots. Callers override this.
@@ -160,7 +157,7 @@ def measure_s_parameter(measurement, serial_num, start_freq, stop_freq, output_p
     return data, data_raw
 
 
-def intialize_network_analyzer(visa_lib=None):
+def initialize_network_analyzer(visa_lib=None):
     global VNA
     ##############################################################################
     # load visa library

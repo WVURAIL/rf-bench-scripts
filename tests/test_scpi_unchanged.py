@@ -48,10 +48,10 @@ def main():
 
     # the VISA library argument must still reach ResourceManager unchanged
     mock.TRACE.clear()
-    vna_control.intialize_network_analyzer("C:\\Windows\\System32\\visa64.dll")
+    vna_control.initialize_network_analyzer("C:\\Windows\\System32\\visa64.dll")
     assert ("ResourceManager", "C:\\Windows\\System32\\visa64.dll") in mock.TRACE
     mock.TRACE.clear()
-    vna_control.intialize_network_analyzer()
+    vna_control.initialize_network_analyzer()
     assert ("ResourceManager", None) in mock.TRACE
 
     # MAN mode must honor nominal_power without stopping for discarded input.

@@ -44,7 +44,7 @@ def execute_measurement(start_freq, stop_freq):
         con = input(
             "Please Connect the VNA and ensure it is powered on! Once connected press y: ")
         if con == 'y':
-            vna.intialize_network_analyzer(VISA_LIB_FILE_PATH)
+            vna.initialize_network_analyzer(VISA_LIB_FILE_PATH)
         ##########################################################################
         # set start and stop freq
             set_freq_lims(start_freq, stop_freq)

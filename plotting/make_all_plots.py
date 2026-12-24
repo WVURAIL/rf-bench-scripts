@@ -1,6 +1,5 @@
 import numpy as np
 import matplotlib.pyplot as plt
-import antpy
 import pylab as plb
 import numpy as npy
 import glob

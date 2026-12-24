@@ -28,7 +28,7 @@ def main():
 
     responses = iter(["y", "ANT001", "", "", "0"])
     measure_s11.input = lambda prompt="": next(responses)
-    measure_s11.vna.intialize_network_analyzer = initializations.append
+    measure_s11.vna.initialize_network_analyzer = initializations.append
     measure_s11.set_freq_lims = lambda start, stop: None
     measure_s11.measure_s_parameter = fake_measure
     measure_s11.plt.savefig = saved_plots.append
