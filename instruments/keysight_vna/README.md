@@ -5,9 +5,10 @@ These scripts measure S-parameters with a Keysight FieldFox network analyzer. Th
 | Script | What it measures |
 | --- | --- |
 | `measure_s11.py` | S11 of both ports of an antenna |
-| `measure_two_port_s_paramters.py` | S11, S12, S21 and S22 of a two-port device |
+| `measure_two_port_s_parameters.py` | S11, S12, S21 and S22 of a two-port device |
+| `copy_files.py` | Nothing. It copies files that are stored on the analyzer |
 
-`vna_control.py` has the functions that both use.
+`vna_control.py` has the functions that the first two use.
 
 ## Install the VISA library
 
@@ -23,7 +24,7 @@ Then install the Python packages, as in the [main README](../../README.md#instal
 Connect the analyzer, start a script from this folder, and follow its questions:
 
 ```sh
-python measure_two_port_s_paramters.py --folder C:\Users\me\measurements
+python measure_two_port_s_parameters.py --folder C:\Users\me\measurements
 ```
 
 | Option | What it sets | Without it |
@@ -36,4 +37,16 @@ The `.s1p` and `.s2p` files are saved in `Touchstone_Files`, and the Smith chart
 
 The scripts use the first instrument that the library lists, so disconnect any others.
 
-Written by Pranav Sanghavi and Joseph Shepard in 2021. The originals are in [legacy/keysight_vna_2021](../../legacy/keysight_vna_2021/).
+## Copy files from the analyzer
+
+For measurements that were saved on the analyzer itself. Without a name, the script lists the files:
+
+```sh
+python copy_files.py --address TCPIP0::192.168.1.1::inst0::INSTR
+python copy_files.py --address TCPIP0::192.168.1.1::inst0::INSTR --folder measurements LNA7.s2p LNA8.s2p
+```
+
+Use the address of your analyzer. Without `--address`, it is the first instrument that the library lists.
+This script follows Keysight's programming guide and has only been tested with a pretend analyzer, so check the first files you copy.
+
+Pranav Sanghavi and Joseph Shepard wrote the two measuring scripts in 2021. `copy_files.py` follows a script that Jacob Hanni wrote in 2019.

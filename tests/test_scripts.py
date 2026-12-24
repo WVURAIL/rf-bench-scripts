@@ -20,6 +20,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import pyvisa
 import skrf as rf
 import skrf.plotting as skplt
 from scipy.io import savemat
@@ -128,6 +129,23 @@ class PlottingTests(InTemporaryFolder):
         with self.assertRaises(SystemExit):
             run(ROOT / "plotting" / "logmag.py", "-dir", self.folder, "-cal", "ZX60-P33ULN+")
 
+    def test_gain_difference_of_two_amplifiers(self):
+        self.save("a-40dBm", amplifier(10))
+        self.save("b", amplifier(1))
+        self.save("c-40dBm", amplifier(100))       # more gain than the first one
+        seen = self.curves("logmag.py", "-label", "A", "B", "C")
+        for title in "(0.4-0.8GHz)", "(0-1GHz)", "(0-6GHz)":
+            self.assertEqual(seen[f"S21 Difference {title}"], [("A - C", -20, 101)])
+        self.assertIn("S21_Difference_(0-6GHz).pdf", self.plots())
+        printed = run(ROOT / "plotting" / "logmag.py", "-dir", self.folder)
+        self.assertIn("Largest S21 difference (0-1GHz): -20.00 dB", printed)
+
+    def test_no_gain_difference_for_different_frequencies(self):
+        self.save("a-40dBm", amplifier(10))
+        self.save("c-40dBm", amplifier(100)[::2])
+        seen = self.curves("logmag.py")
+        self.assertFalse([title for title in seen if "Difference" in title])
+
     def test_noise_figure(self):
         np.save(self.folder / "amp1_hp8970b_nf.npy", noise_table(0.5))
         (self.folder / "part_nf_sim.txt").write_text("freq nf\n1e7 0.3\n1e9 0.4\n")
@@ -135,6 +153,38 @@ class PlottingTests(InTemporaryFolder):
                            "-cal", "ZX60-P33ULN+", "-cal_dir", self.folder)
         self.assertEqual(sorted(c[:2] for c in seen["Noise Figure"]), [("ZX60-P33ULN+ sim", 0.3), ("amp", 0.503)])
         self.assertIn("Noise_Figure.pdf", self.plots())
+
+    def spectrum(self, name, power, freq=np.linspace(4e8, 8e8, 5), before=""):
+        """Save a spectrum the way SignalVu-PC does."""
+        rows = "".join(f"{p},{f:.0f}\n" for p, f in zip(power, freq))
+        (self.folder / name).write_text(
+            f'SignalVu-PC,Version\n\n[Traces]\n[Trace]\n{before}"Trace 1",,dBm\nNumberPoints,{len(freq)}\n'
+            f"XStart,{freq[0]:.0f},Hz\nXStop,{freq[-1]:.0f},Hz\n{rows}", encoding="utf-8-sig")
+        return self.folder / name
+
+    def test_noise_from_two_spectra(self):
+        noise = np.array([20, 50, 100, 290, 1000])      # K, of an amplifier with a different gain at each frequency
+        gain = np.array([20, 21, 22, 23, 24]) - 120
+        files = [self.spectrum(f"{t}K.csv", gain + 10 * np.log10(t + noise)) for t in (296, 77)]
+        options = "--hot-temperature", 296, "--cold-temperature", 77
+        run(ROOT / "plotting" / "y_factor.py", *files, *options)
+        table = np.loadtxt(self.folder / "296K_noise.csv", delimiter=",", skiprows=1)
+        np.testing.assert_allclose(table[:, 0], np.linspace(4e8, 8e8, 5))
+        np.testing.assert_allclose(table[:, 1], noise, atol=1e-3)
+        np.testing.assert_allclose(table[:, 2], 10 * np.log10(1 + noise / 290), atol=1e-4)
+        self.assertIn("296K_noise.pdf", self.plots())
+
+        cut = self.folder / "cut.csv"
+        cut.write_text(files[0].read_text()[:-25])
+        text = self.folder / "text.csv"
+        text.write_text("Trace 1\n")
+        other = self.spectrum("other.csv", gain, np.linspace(1e8, 2e8, 5))
+        exchanged = "--hot-temperature", 77, "--cold-temperature", 296
+        for case in (files[::-1], options), ((files[0], other), options), ((cut, files[1]), options), \
+                ((text, files[1]), options), (files, exchanged):
+            with self.subTest(case), self.assertRaises(SystemExit) as stopped:
+                run(ROOT / "plotting" / "y_factor.py", *case[0], *case[1])
+            self.assertTrue(stopped.exception.code)
 
     def test_plot_s2p(self):
         self.save("amp1", amplifier(10))
@@ -196,7 +246,7 @@ class KeysightTests(InTemporaryFolder):
         return analyzer, libraries
 
     def test_two_port_results_go_in_the_right_places(self):
-        analyzer, libraries = self.measure("measure_two_port_s_paramters.py", ["y", "LNA7", "", "0"], "--start", 4e8, "--stop", 8e8)
+        analyzer, libraries = self.measure("measure_two_port_s_parameters.py", ["y", "LNA7", "", "0"], "--start", 4e8, "--stop", 8e8)
         self.assertEqual(libraries, [()])
         self.assertIn("SENSe:FREQuency:STARt 400000000.0", analyzer.writes)
         self.assertIn("SOURce:POWer:ALC:MODE LOW", analyzer.writes)
@@ -226,12 +276,55 @@ class KeysightTests(InTemporaryFolder):
     def test_defaults(self):
         with contextlib.chdir(self.folder):
             analyzer, libraries = self.measure("measure_s11.py", ["y", "ANT1", "", "", "0"], folder=False)
-            two_port, _ = self.measure("measure_two_port_s_paramters.py", ["y", "LNA7", "", "0"], folder=False)
+            two_port, _ = self.measure("measure_two_port_s_parameters.py", ["y", "LNA7", "", "0"], folder=False)
         self.assertEqual(libraries, [("C:\\Windows\\System32\\visa64.dll",)])
         for writes in analyzer.writes, two_port.writes:
             self.assertLessEqual({"SENSe:FREQuency:STARt 10000000.0", "SENSe:FREQuency:STOp 2000000000.0"}, set(writes))
         saved = {p.name for p in self.folder.rglob("*.s*p") if "C:\\Users\\RadioLab\\Desktop\\Testing\\" in str(p)}
         self.assertEqual(saved, {"ANT1_P1.s1p", "ANT1_P2.s1p", "LNA7.s2p"})
+
+
+class CopyFilesTests(InTemporaryFolder):
+    FILES = {"LNA7.s2p": b"! Keysight\r\n# Hz S RI R 50\r\n" + bytes(range(256)) * 200, r"[USBDISK]:\May\ANT1.s1p": b"#1"}
+
+    def copy(self, *args):
+        errors, opened = [], []
+
+        def answer(command):
+            if command == "SYSTem:ERRor?":
+                return (errors.pop() if errors else '+0,"No error"') + "\n"
+            return "[INTERNAL]:,LNA7.s2p\n" if command == "MMEMory:CATalog?" else "Keysight Technologies,N9914A\n"
+
+        def block(command, datatype, container):
+            name = command.removeprefix('MMEMory:DATA? "').removesuffix('"')
+            if name not in self.FILES:
+                errors.append('-256,"File name not found"')
+                raise pyvisa.errors.VisaIOError(pyvisa.constants.StatusCode.error_timeout)
+            length = str(len(self.FILES[name]))
+            return pyvisa.util.from_ieee_block(f"#{len(length)}{length}".encode() + self.FILES[name] + b"\n", datatype, container=container)
+
+        def manager(library):
+            return types.SimpleNamespace(list_resources=lambda: ("USB0::pretend",), open_resource=lambda address: opened.append(address) or
+                                         types.SimpleNamespace(query=answer, query_binary_values=block, write=lambda command: None))
+
+        with mock.patch.object(pyvisa, "ResourceManager", manager):
+            return run(KEYSIGHT / "copy_files.py", "--folder", self.folder / "copies", *args), opened
+
+    def test_copies_are_exact(self):
+        printed, opened = self.copy("--address", "TCPIP0::192.168.1.1::inst0::INSTR", *self.FILES)
+        self.assertEqual(opened, ["TCPIP0::192.168.1.1::inst0::INSTR"])
+        self.assertEqual({p.name: p.read_bytes() for p in (self.folder / "copies").iterdir()},
+                         {"LNA7.s2p": self.FILES["LNA7.s2p"], "ANT1.s1p": b"#1"})
+
+    def test_list_missing_and_existing_files(self):
+        printed, opened = self.copy()
+        self.assertEqual(opened, ["USB0::pretend"])
+        self.assertIn("LNA7.s2p", printed)
+        with self.assertRaisesRegex(SystemExit, "File name not found"):
+            self.copy("LNA8.s2p")
+        self.copy("LNA7.s2p")
+        with self.assertRaisesRegex(SystemExit, "exists already"):
+            self.copy("LNA7.s2p")
 
 
 class NoiseFigureMeterTests(InTemporaryFolder):

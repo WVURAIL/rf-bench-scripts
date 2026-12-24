@@ -117,22 +117,31 @@ def plot_gain_sim_txt(filename, xlim, ylim):
     skplt.save_all_figs(dir, format = ['pdf'])
     plt.clf()
 
-def plot_s21_diff(dBm40filenames, xlim, ylim, title):
+def plot_s21_diff(dBm40filenames, xlim, title):
     s21_40_side1, freq_side1_40 = read_sparam_data(dBm40filenames[0], 's21')
     s21_40_side2, freq_side2_40 = read_sparam_data(dBm40filenames[1], 's21')
+    if not np.array_equal(freq_side1_40, freq_side2_40) :
+        print('No plot of the S21 difference: the two files have different frequencies')
+        return
     s21_diff = s21_40_side1 - s21_40_side2
-    
+    shown = (freq_side1_40 >= xlim[0]) & (freq_side1_40 <= xlim[1])
+    if not shown.any() :
+        return
+    largest = np.argmax(np.where(shown, abs(s21_diff), -1))
+    print('Largest S21 difference' + title + ': ' + format(s21_diff[largest], '.2f') + ' dB at ' + format(freq_side1_40[largest], '.3f') + ' GHz')
+
     if plt_label == None :
         label = None
     elif plt_label[0] == 'auto' :
-        label = dBm40filenames[0][dir_length:-4]
+        label = ' - '.join(f[dir_length:-4] for f in dBm40filenames)
     else :
-        label = plt_label[x]
+        label = ' - '.join(plt_label[meas_filenames.index(f)] for f in dBm40filenames)
     gen_logmag_plot(freq_side1_40, s21_diff, 'S21 Difference (dB)', 'S21 Difference' + title, label = label)
 
     ax = plt.gca()
     ax.set_xlim(xlim)
-    ax.set_ylim(ylim)
+    limit = max(2, 1.1 * abs(s21_diff[largest])) #the second amplifier can have more gain, so show both signs
+    ax.set_ylim([-limit, limit])
     skplt.func_on_all_figs(plt.grid, alpha = 0.5)
     skplt.save_all_figs(dir, format = ['pdf'])
     plt.clf()
@@ -742,11 +751,10 @@ else:
 
                      
 if len(dBm40_filenames) == 2:
-    freq_title = [' (0.4-0.8MHz)', ' (0-1GHz)', ' (0-6GHz)']
+    freq_title = [' (0.4-0.8GHz)', ' (0-1GHz)', ' (0-6GHz)']
     xlim = [[0.4, 0.8], [0,1], [0,6]]
-    ylim = [[0, 2]]
     for x in range(len(freq_title)):
-        plot_s21_diff(dBm40_filenames, xlim[x], ylim[0], freq_title[x])
+        plot_s21_diff(dBm40_filenames, xlim[x], freq_title[x])
 
 if txt_sim_filenames == [] :
     if __name__ == "__main__":

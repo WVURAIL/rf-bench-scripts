@@ -26,7 +26,7 @@ class OnePortWorkflowTests(unittest.TestCase):
         networks = [Mock(), Mock()]
         namespace = {
             "np": np,
-            "vna": SimpleNamespace(intialize_network_analyzer=Mock()),
+            "vna": SimpleNamespace(initialize_network_analyzer=Mock()),
             "VISA_LIB_FILE_PATH": "offline-library",
             "rf": SimpleNamespace(Network=Mock(side_effect=networks)),
             "plt": Mock(),
@@ -100,7 +100,7 @@ class OnePortWorkflowTests(unittest.TestCase):
                 with patch("builtins.print"):
                     namespace["execute_measurement"](1e7, 2e9)
                 self.assertEqual(namespace["input"].call_count, len(responses))
-                namespace["vna"].intialize_network_analyzer.assert_not_called()
+                namespace["vna"].initialize_network_analyzer.assert_not_called()
                 namespace["measure_s_parameter"].assert_not_called()
 
 

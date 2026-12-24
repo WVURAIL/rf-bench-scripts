@@ -1,5 +1,5 @@
-"""Compare the SCPI command sequence before and after the refactor."""
-import sys, types, importlib.util
+"""A pretend network analyzer, and stand-ins for the packages, for the tests that need no installation."""
+import sys, types
 
 TRACE = []
 
@@ -43,25 +43,3 @@ def install_stubs():
         def plot_s_smith(self,*a,**k): pass
     skrf.Network = Net
     sys.modules["skrf"] = skrf
-
-def load(path, name):
-    spec = importlib.util.spec_from_file_location(name, path)
-    m = importlib.util.module_from_spec(spec)
-    sys.modules[name] = m
-    spec.loader.exec_module(m)
-    return m
-
-def run(mod, is_new):
-    """Exercise the shared helpers with fixed inputs."""
-    TRACE.clear()
-    target = mod
-    if is_new:
-        import vna_control
-        target = vna_control
-    target.VNA = MockVNA()
-    target.PLOT_DIR = "/tmp/plots"
-    target.set_freq_lims(1e6, 2e9)
-    target.check_power_mode()
-    target.set_power_mode("MAN", -12)
-    target.set_power_mode("HIGH")
-    return list(TRACE)
