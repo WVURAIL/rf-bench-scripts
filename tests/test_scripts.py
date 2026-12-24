@@ -4,8 +4,8 @@
 """
 import contextlib
 import glob
+import importlib.util
 import io
-import os
 import pathlib
 import runpy
 import socket
@@ -199,89 +199,128 @@ class PlottingTests(InTemporaryFolder):
         savemat(self.folder / "horn.mat", {"frequency": freq, "S11": np.full(freq.size, 0.2 + 0.1j), "degree": angle,
                                            "S21": 1 + 0.5 * np.cos(np.radians(angle))[:, None] * np.ones(freq.size)})
         with contextlib.chdir(self.folder):
-            run(ROOT / "plotting" / "antpy.py", self.folder / "horn")
+            run(ROOT / "plotting" / "antenna_range.py", self.folder / "horn")
         self.assertLessEqual({"horn_s11_plot.pdf", "horn_s11_plot_zoom.pdf", "horn_s11_smith.pdf"}, self.plots())
         self.assertEqual(len([p for p in self.plots() if "s21_pattern" in p]), 2)
 
 
 class PretendAnalyzer:
-    """Answers the two-port and one-port scripts with a different value for each S-parameter."""
-    VALUES = {"S11": 0.1 + 0.2j, "S12": 0.01 + 0.02j, "S21": 5 + 6j, "S22": 0.3 + 0.4j}
+    """Answers the two-port script with a different value for each S-parameter."""
+    POINTS = np.arange(1, 6)        # another value at each point, so that a lost or moved point is noticed
+    VALUES = {"S11": (0.1 + 0.2j) * POINTS, "S12": (0.01 + 0.02j) * POINTS, "S21": (5 + 6j) * POINTS, "S22": (0.3 + 0.4j) * POINTS}
 
     def __init__(self):
-        self.writes = []
+        self.commands = []
 
     def write(self, command):
-        self.writes.append(command)
+        self.commands.append(command)
         if ":DEFine " in command:
             self.parameter = command.split()[-1]
         if ":FORMat " in command:
             self.format = command.split()[-1]
 
     def query(self, command):
+        self.commands.append(command)
         if command != "CALCulate:DATA:FDaTa?":
             return "HIGH\n"
         value = self.VALUES[self.parameter]
-        number = {"MLOGarithmic": 20 * np.log10(abs(value)), "REAL": value.real, "IMAG": value.imag}[self.format]
-        return ",".join([f"{number:.6E}"] * 5) + "\n"
+        numbers = {"MLOGarithmic": 20 * np.log10(abs(value)), "REAL": value.real, "IMAG": value.imag}[self.format]
+        return ",".join(f"{number:.6E}" for number in numbers) + "\n"
 
     def read(self):
         return "1"
 
 
 class KeysightTests(InTemporaryFolder):
-    def measure(self, script, answers, *options, folder=True):
-        analyzer, libraries = PretendAnalyzer(), []
+    SCRIPT = KEYSIGHT / "measure_two_port_s_parameters.py"
+
+    def measure(self, answers, *options):
+        """Run the script, and return the analyzer and what was opened."""
+        analyzer, opened, answers = PretendAnalyzer(), [], iter(answers)
 
         def manager(*library):
-            libraries.append(library)
-            return types.SimpleNamespace(list_resources=lambda: ("USB0::pretend",), open_resource=lambda name: analyzer)
+            opened.append(library)
+            return types.SimpleNamespace(list_resources=lambda: ("USB0::pretend",),
+                                         open_resource=lambda name: opened.append(name) or analyzer)
 
-        answers = iter(answers)
-        sys.modules.pop("vna_control", None)
-        self.addCleanup(sys.modules.pop, "vna_control", None)
-        with mock.patch.dict(sys.modules, {"pyvisa": types.SimpleNamespace(ResourceManager=manager)}), \
+        with mock.patch.object(pyvisa, "ResourceManager", manager), \
                 mock.patch("time.sleep"), mock.patch("builtins.input", lambda prompt="": next(answers)):
-            run(KEYSIGHT / script, *(["--folder", self.folder] if folder else []), *options)
-        return analyzer, libraries
+            run(self.SCRIPT, *options)
+        self.assertEqual(list(answers), [])
+        return analyzer, opened
+
+    def saved(self):
+        return {p.relative_to(self.folder).as_posix() for p in self.folder.rglob("*") if p.is_file()}
 
     def test_two_port_results_go_in_the_right_places(self):
-        analyzer, libraries = self.measure("measure_two_port_s_parameters.py", ["y", "LNA7", "", "0"], "--start", 4e8, "--stop", 8e8)
-        self.assertEqual(libraries, [()])
-        self.assertIn("SENSe:FREQuency:STARt 400000000.0", analyzer.writes)
-        self.assertIn("SOURce:POWer:ALC:MODE LOW", analyzer.writes)
+        analyzer, opened = self.measure(["y", "LNA7", "", "1", "y", "LNA8", "", "0"], "--folder", self.folder,
+                                        "--start", 4e8, "--stop", 8e8)
+        self.assertEqual(opened, [(), "USB0::pretend"] * 2)
+        self.assertIn("SENSe:FREQuency:STARt 400000000.0", analyzer.commands)
+        self.assertIn("SOURce:POWer:ALC:MODE LOW", analyzer.commands)
+        self.assertEqual(self.saved(), {"Touchstone_Files/LNA7.s2p", "Touchstone_Files/LNA8.s2p"})
         result = rf.Network(str(self.folder / "Touchstone_Files" / "LNA7.s2p"))
         v = analyzer.VALUES
-        np.testing.assert_allclose(result.s[2], [[v["S11"], v["S12"]], [v["S21"], v["S22"]]])
+        np.testing.assert_allclose(result.s, np.transpose([[v["S11"], v["S12"]], [v["S21"], v["S22"]]], (2, 0, 1)))
         np.testing.assert_allclose(result.f[[0, -1]], [4e8, 8e8])
 
-    def test_antenna_results_for_both_ports(self):
-        charts, real = {}, plt.savefig
-
-        def record(name, *a, **k):
-            charts[pathlib.Path(name).name] = [line.get_label() for line in plt.gca().get_lines() if "S11" in line.get_label()]
-            return real(name, *a, **k)
-
-        with mock.patch.object(plt, "savefig", record):
-            analyzer, libraries = self.measure("measure_s11.py", ["y", "ANT1", "", "", "1", "y", "ANT2", "", "", "0"],
-                                               "--visa-library", "visa64.dll")
-        self.assertEqual(libraries, [("visa64.dll",)] * 2)
-        for port in ("ANT1_P1", "ANT1_P2", "ANT2_P1", "ANT2_P2"):
-            self.assertEqual(charts[f"{port}.jpg"], [f"{port}, S11"])
-            result = rf.Network(str(self.folder / "Touchstone_Files" / f"{port}.s1p"))
-            np.testing.assert_allclose(result.s[:, 0, 0], analyzer.VALUES["S11"])
-            self.assertTrue((self.folder / "Smith_Charts" / f"{port}.jpg").exists())
-
+    def test_a_serial_number_that_cannot_be_a_file_name_is_asked_for_again(self):
+        self.measure(["y", "", "a/b", "a\\b", " LNA7 ", "", "0"], "--folder", self.folder)
+        self.assertEqual(self.saved(), {"Touchstone_Files/LNA7.s2p"})
 
     def test_defaults(self):
         with contextlib.chdir(self.folder):
-            analyzer, libraries = self.measure("measure_s11.py", ["y", "ANT1", "", "", "0"], folder=False)
-            two_port, _ = self.measure("measure_two_port_s_parameters.py", ["y", "LNA7", "", "0"], folder=False)
-        self.assertEqual(libraries, [("C:\\Windows\\System32\\visa64.dll",)])
-        for writes in analyzer.writes, two_port.writes:
-            self.assertLessEqual({"SENSe:FREQuency:STARt 10000000.0", "SENSe:FREQuency:STOp 2000000000.0"}, set(writes))
-        saved = {p.name for p in self.folder.rglob("*.s*p") if "C:\\Users\\RadioLab\\Desktop\\Testing\\" in str(p)}
-        self.assertEqual(saved, {"ANT1_P1.s1p", "ANT1_P2.s1p", "LNA7.s2p"})
+            analyzer, _ = self.measure(["y", "LNA7", "", "0"])
+        self.assertLessEqual({"SENSe:FREQuency:STARt 10000000.0", "SENSe:FREQuency:STOp 2000000000.0"}, set(analyzer.commands))
+        saved = [p.name for p in self.folder.rglob("*.s2p") if "C:\\Users\\RadioLab\\Desktop\\Testing\\" in str(p)]
+        self.assertEqual(saved, ["LNA7.s2p"])
+
+    def test_nothing_is_opened_without_a_yes(self):
+        self.assertEqual(self.measure(["n", "1", "n", "0"], "--folder", self.folder)[1], [])
+        self.assertEqual(self.saved(), set())
+
+    def test_plots_and_the_choice_of_library_and_analyzer(self):
+        with mock.patch.object(plt, "close"):       # keep the plots, to look at them here
+            analyzer, opened = self.measure(["y", "LNA7", "", "0"], "--folder", self.folder, "--plot",
+                                            "--visa-library", "visa64.dll", "--address", "TCPIP0::other")
+        self.assertEqual(opened, [("visa64.dll",), "TCPIP0::other"])
+        names = "S11", "S12", "S21", "S22"
+        self.assertEqual(self.saved(), {"Touchstone_Files/LNA7.s2p"} | {f"S_Plots/{name}_LNA7.png" for name in names})
+        for number, name in enumerate(names, 1):
+            axis = plt.figure(number).gca()
+            self.assertEqual((axis.get_title(), axis.get_xlabel(), axis.get_ylabel()), (f"{name}_LNA7", "MHz", "dB"))
+            np.testing.assert_allclose(axis.get_lines()[0].get_ydata(), 20 * np.log10(abs(analyzer.VALUES[name])), rtol=1e-6)
+
+    def test_commands_and_manual_power(self):
+        """The commands go out in this order, and a manual power is sent without a question."""
+        spec = importlib.util.spec_from_file_location("two_port", self.SCRIPT)
+        two_port = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(two_port)
+        for power in -12, -15:
+            two_port.VNA = analyzer = PretendAnalyzer()
+            with self.subTest(power=power), mock.patch("time.sleep"), contextlib.redirect_stdout(io.StringIO()), \
+                    mock.patch("builtins.input", side_effect=AssertionError("the script asked a question")):
+                magnitude, raw = two_port.measure_s_parameter("S21", "TEST", 1e6, 2e9, "MAN", nominal_power=power)
+                two_port.set_power_mode("HIGH")
+                self.assertEqual(analyzer.commands, [
+                    "SENSe:FREQuency:STARt 1000000.0",
+                    "SENSe:FREQuency:STOp 2000000000.0",
+                    "SOURce:POWer:ALC:MODE?",
+                    "SOURce:POWer:ALC:MODE MAN",
+                    "SOURce:POWer:ALC:MODE?",
+                    f"SOURce:POWer {power}",
+                    ":CALCulate:PARameter1:DEFine S21",
+                    ":CALCulate:SELected:FORMat MLOGarithmic",
+                    ":DISPlay:WINDow:TRACe:Y:SCALe:AUTO",
+                    "CALCulate:DATA:FDaTa?",
+                    ":CALCulate:SELected:FORMat REAL",
+                    "CALCulate:DATA:FDaTa?",
+                    ":CALCulate:SELected:FORMat IMAG",
+                    "CALCulate:DATA:FDaTa?",
+                    "SOURce:POWer:ALC:MODE HIGH",
+                    "SOURce:POWer:ALC:MODE?"])
+                np.testing.assert_allclose(magnitude, 20 * np.log10(abs(analyzer.VALUES["S21"])), rtol=1e-6)
+                np.testing.assert_allclose(raw, analyzer.VALUES["S21"])
 
 
 class CopyFilesTests(InTemporaryFolder):

@@ -12,19 +12,20 @@ Python 3.12 or newer. From this folder:
 python -m pip install -r requirements.txt
 ```
 
-`python <script> --help` lists the options of the Keysight scripts, `hp8970a.py` and the first six plotting scripts.
+`python <script> --help` lists the options of every script except `rsa306b_example.py`.
 
 ## Control an instrument
 
 | Script | Instrument | What it saves |
 | --- | --- | --- |
-| [measure_s11.py](instruments/keysight_vna/measure_s11.py) | Keysight FieldFox network analyzer | S11 of both ports of an antenna: `.s1p` files and Smith charts |
 | [measure_two_port_s_parameters.py](instruments/keysight_vna/measure_two_port_s_parameters.py) | Keysight FieldFox network analyzer | All four S-parameters of an amplifier or other two-port device: an `.s2p` file |
 | [copy_files.py](instruments/keysight_vna/copy_files.py) | Keysight FieldFox network analyzer | Copies of files that are stored on the analyzer |
 | [hp8970a.py](instruments/hp8970a.py) | HP 8970A noise figure meter, through a Prologix Ethernet-GPIB converter | Gain and noise figure against frequency: a `.npy` file |
 | [rsa306b_example.py](instruments/rsa306b_example.py) | Tektronix RSA306B spectrum analyzer, on Windows with its `RSA_API.dll` | Nothing. It shows live data, as an example of how to read this analyzer |
 
 The Keysight scripts have [their own guide](instruments/keysight_vna/README.md).
+
+To measure S11 of an antenna with the FieldFox, use [measure_s11.py](https://github.com/WVURAIL/chime-antenna-tests/blob/main/scripts/measure_s11.py) in chime-antenna-tests. Its options set the frequencies and the folder, so it also works for other antennas.
 
 ## Plot measurements
 
@@ -38,7 +39,7 @@ The first four scripts read every matching file in the folder given with `-dir`,
 | [noise_figure.py](plotting/noise_figure.py) | Noise figure and gain | `*hp8970b_nf.npy` from `hp8970a.py`, and simulated `*nf2.txt` |
 | [y_factor.py](plotting/y_factor.py) | Noise temperature and noise figure, from the noise with a hot and with a cold source | Two `.csv` files from the Tektronix RSA306B, exported in SignalVu-PC |
 | [plot_s2p.py](plotting/plot_s2p.py) | All four S-parameters of one file, in dB | The `.s2p` file given with `-f` |
-| [antpy.py](plotting/antpy.py) | Antenna patterns and S11 from an antenna range | The `.mat` file named after the script, without `.mat` |
+| [antenna_range.py](plotting/antenna_range.py) | Antenna patterns and S11 from an antenna range | One `.mat` file. Give its name without `.mat` |
 
 For example, to compare two amplifiers:
 
@@ -52,16 +53,6 @@ To get the noise temperature of an amplifier from two loads, one at room tempera
 python plotting/y_factor.py hot.csv cold.csv --hot-temperature 296 --cold-temperature 77
 ```
 
-[make_all_plots.py](plotting/make_all_plots.py) has plotting functions to use from your own script. They read tables without a header: the frequency in Hz, then two columns for each of S11, S21, S12 and S22. For example, from a script in the same folder:
-
-```python
-import make_all_plots
-
-# The limits in dB are for S11, S21, S12 and S22
-make_all_plots.plt_logmag_mult(["amp1.txt", "amp2.txt"], ["Amplifier 1", "Amplifier 2"],
-                               [-10, 0], [10, 35], [-60, -10], [-15, 0], dir="plots/")
-```
-
 Kevin Bandura contributed to the plotting scripts. `y_factor.py` and `copy_files.py` follow scripts that Jacob Hanni wrote in 2019.
 The older scripts that these replaced are [in the history](https://github.com/WVURAIL/rf-bench-scripts/tree/db904d97128eb090f9ddfc5f963450f3df8119bc/legacy).
 
@@ -71,8 +62,6 @@ The tests use made-up data and pretend instruments, so they need no equipment:
 
 ```sh
 python -m unittest discover -s tests
-python tests/test_one_port_workflow.py
-python tests/test_scpi_unchanged.py
 ```
 
 ## License
