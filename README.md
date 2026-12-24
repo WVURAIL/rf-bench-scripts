@@ -39,6 +39,7 @@ The first four scripts read every matching file in the folder given with `-dir`,
 | [noise_figure.py](plotting/noise_figure.py) | Noise figure and gain | `*hp8970b_nf.npy` from `hp8970a.py`, and simulated `*nf2.txt` |
 | [y_factor.py](plotting/y_factor.py) | Noise temperature and noise figure, from the noise with a hot and with a cold source | Two `.csv` files from the Tektronix RSA306B, exported in SignalVu-PC |
 | [plot_s2p.py](plotting/plot_s2p.py) | All four S-parameters of one file, in dB | The `.s2p` file given with `-f` |
+| [plot_lna_set.py](plotting/plot_lna_set.py) | Eight JPEG plots of one LNA run, including the selected traces from the 2019 measurements | Four `.s2p` files with the same run name |
 | [antenna_range.py](plotting/antenna_range.py) | Antenna patterns and S11 from an antenna range | One `.mat` file. Give its name without `.mat` |
 
 For example, to compare two amplifiers:
@@ -47,13 +48,27 @@ For example, to compare two amplifiers:
 python plotting/logmag.py -dir ~/measurements -label "Amplifier 1" "Amplifier 2"
 ```
 
+For the four-file LNA procedure, use the folder on the USB drive or first copy
+the measurements from the analyzer with `copy_files.py`. For example, if the
+files in `measurements` are `LNA7_13L.s2p`, `LNA7_23L.s2p`, `LNA7_13H.s2p` and
+`LNA7_23H.s2p`, run
+
+```sh
+python plotting/plot_lna_set.py measurements/LNA7 plots/LNA7
+```
+
+The L plots show S21 and the H plots show S11, S12 and S22. Each companion
+plot ending in A shows all four traces. Old LAN transfers with a FieldFox
+block header work too. The script reads all four files before saving any
+images and stops if any of the eight output names already exists.
+
 To get the noise temperature of an amplifier from two loads, one at room temperature and one in liquid nitrogen:
 
 ```sh
 python plotting/y_factor.py hot.csv cold.csv --hot-temperature 296 --cold-temperature 77
 ```
 
-Kevin Bandura contributed to the plotting scripts. `y_factor.py` and `copy_files.py` follow scripts that Jacob Hanni wrote in 2019.
+Kevin Bandura contributed to the plotting scripts. `y_factor.py`, `copy_files.py` and `plot_lna_set.py` follow scripts that Jacob Hanni wrote in 2019.
 The older scripts that these replaced are [in the history](https://github.com/WVURAIL/rf-bench-scripts/tree/db904d97128eb090f9ddfc5f963450f3df8119bc/legacy).
 
 ## Tests

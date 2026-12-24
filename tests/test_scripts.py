@@ -2,6 +2,7 @@
 
     python -m unittest discover -s tests
 """
+import argparse
 import contextlib
 import glob
 import importlib.util
@@ -269,11 +270,20 @@ class KeysightTests(InTemporaryFolder):
         self.assertEqual(self.saved(), {"Touchstone_Files/LNA7.s2p"})
 
     def test_defaults(self):
-        with contextlib.chdir(self.folder):
+        # On Windows the bench default is an absolute path, even after chdir.
+        # Check it before redirecting this mock run to the temporary folder.
+        parse = argparse.ArgumentParser.parse_args
+
+        def use_temporary_folder(parser, *args, **kwargs):
+            options = parse(parser, *args, **kwargs)
+            self.assertEqual(options.folder, "C:\\Users\\RadioLab\\Desktop\\Testing\\")
+            options.folder = str(self.folder)
+            return options
+
+        with mock.patch.object(argparse.ArgumentParser, "parse_args", use_temporary_folder):
             analyzer, _ = self.measure(["y", "LNA7", "", "0"])
         self.assertLessEqual({"SENSe:FREQuency:STARt 10000000.0", "SENSe:FREQuency:STOp 2000000000.0"}, set(analyzer.commands))
-        saved = [p.name for p in self.folder.rglob("*.s2p") if "C:\\Users\\RadioLab\\Desktop\\Testing\\" in str(p)]
-        self.assertEqual(saved, ["LNA7.s2p"])
+        self.assertEqual(self.saved(), {"Touchstone_Files/LNA7.s2p"})
 
     def test_nothing_is_opened_without_a_yes(self):
         self.assertEqual(self.measure(["n", "1", "n", "0"], "--folder", self.folder)[1], [])
