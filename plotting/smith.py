@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import glob
+import os
 import skrf.plotting as skplt
 import skrf as rf
 import argparse
@@ -8,17 +9,17 @@ import argparse
 parser = argparse.ArgumentParser()
 parser.add_argument('-label', '--plt_label', nargs = '+', action = 'store', type = str, default = None, help = 'Labels for the plot legend. List them without quotes or parentheses and do not separate them with commas. The files are read in alphabetically, so put these in the same order the files will be read, e.g. -label label1 label2 label3. If you set this to auto (e.g. -label auto) than the plots will be labeled with the filenames')
 parser.add_argument('-dir', '--set_directory', action = 'store', type = str , default = '~/Desktop', help = 'The directory that the files are located. This is also the directory the files will be saved.')
-parser.add_argument('-freq', '--set_freq', nargs = '+', action = 'store', type = float, default = None, help = 'Sets the minimum and maximum x values that are plotted for S11. List them without quotes or parentheses and do not separate them with commas, e.g. -stab_xlim 0 2')
+parser.add_argument('-freq', '--set_freq', nargs = 2, action = 'store', type = float, default = None, help = 'Also plots the frequencies between these two, in GHz, e.g. -freq 0.5 0.6')
 args = parser.parse_args()
 
 plt_label = args.plt_label
 freq_lim = args.set_freq
 
-dir = args.set_directory #the directory where all of your files are located and where the pdf's and jpeg's are saved
+dir = os.path.expanduser(args.set_directory) #the directory where all of your files are located and where the pdf's and jpeg's are saved
 dir_length = len(dir)
 
-sim_filenames = glob.glob(dir + '/*Real_Imag.s2p')#make a list of the simulated noise figure files
-meas_filenames = glob.glob(dir + '/*L.s2p')#make a list of the measured noise figure files
+sim_filenames = sorted(glob.glob(dir + '/*Real_Imag.s2p'), key = str.lower)#make a list of the simulated noise figure files
+meas_filenames = sorted(glob.glob(dir + '/*L.s2p'), key = str.lower)#make a list of the measured noise figure files
 
 
 def read_realimag_data(filename, s):
@@ -468,8 +469,8 @@ def plt_smith_meas_sim_freq(meas_filenames, sim_filenames, freq_title, freq_min,
             label = plt_label[x]
         S11, S12, S21, S22, freq = realimag(sim_filenames[z])
         range = np.where((freq > freq_min) & (freq < freq_max))[0] #gives the indices for the data between 400 & 800 MHz
-        print range[0]
-        print range[len(range)]
+        print(range[0])
+        print(range[len(range)-1])
         y = 0
         S22_range = []
         while y < len(range):
@@ -495,6 +496,10 @@ if sim_filenames == [] :
         freq_title = ['(400-800MHz)', '(0-1GHz)']
         freq_min = [0.4, 0]
         freq_max = [0.8, 1]
+        if freq_lim is not None :
+            freq_title.append('({:g}-{:g}GHz)'.format(*freq_lim))
+            freq_min.append(freq_lim[0])
+            freq_max.append(freq_lim[1])
         for x in range(len(freq_title)):
             plt_smith_freq(meas_filenames, freq_title[x], freq_min[x], freq_max[x])
 
@@ -507,5 +512,9 @@ else :
         freq_title = ['(400-800MHz)', '(0-1GHz)']
         freq_min = [0.4, 0]
         freq_max = [0.8, 1]
+        if freq_lim is not None :
+            freq_title.append('({:g}-{:g}GHz)'.format(*freq_lim))
+            freq_min.append(freq_lim[0])
+            freq_max.append(freq_lim[1])
         for x in range(len(freq_title)):
             plt_smith_meas_sim_freq(meas_filenames, sim_filenames, freq_title[x], freq_min[x], freq_max[x])
