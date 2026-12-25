@@ -163,6 +163,26 @@ class PlottingTests(InTemporaryFolder):
             f"XStart,{freq[0]:.0f},Hz\nXStop,{freq[-1]:.0f},Hz\n{rows}", encoding="utf-8-sig")
         return self.folder / name
 
+    def test_noise_source_notebook(self):
+        hot = self.spectrum("on.csv", np.arange(5) - 89)
+        cold = self.spectrum("off.csv", np.full(5, -90))
+        script = ROOT / "plotting" / "y_factor.py"
+        options = "--enr-db", 5.26, "--cold-temperature", 290
+        run(script, hot, cold, *options)
+        data = np.loadtxt(self.folder / "on_noise.csv", delimiter=",", skiprows=1)
+        y = 10 ** (np.arange(1, 6) / 10)
+        expected = 5.26 - 10 * np.log10(y - 1)
+        np.testing.assert_allclose(data[:, 2], expected, atol=0.0001)
+        np.testing.assert_allclose(data[:, 1], 290 * (10 ** (expected / 10) - 1), atol=0.001)
+        self.assertIn("on_noise.pdf", self.plots())
+        for args in [(*options, "--hot-temperature", 1000), ("--enr-db", 5.26, "--cold-temperature", 77),
+                     ("--enr-db", "nan", "--cold-temperature", 290), (*options, "--save", hot.with_suffix(""))]:
+            original = hot.read_bytes()
+            with self.subTest(args), self.assertRaises(SystemExit) as error:
+                run(script, hot, cold, *args)
+            self.assertEqual(error.exception.code, 2)
+            self.assertEqual(hot.read_bytes(), original)
+
     def test_noise_from_two_spectra(self):
         noise = np.array([20, 50, 100, 290, 1000])      # K, of an amplifier with a different gain at each frequency
         gain = np.array([20, 21, 22, 23, 24]) - 120

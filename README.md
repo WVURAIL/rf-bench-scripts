@@ -21,11 +21,33 @@ python -m pip install -r requirements.txt
 | [measure_two_port_s_parameters.py](instruments/keysight_vna/measure_two_port_s_parameters.py) | Keysight FieldFox network analyzer | All four S-parameters of an amplifier or other two-port device: an `.s2p` file |
 | [copy_files.py](instruments/keysight_vna/copy_files.py) | Keysight FieldFox network analyzer | Copies of files that are stored on the analyzer |
 | [hp8970a.py](instruments/hp8970a.py) | HP 8970A noise figure meter, through a Prologix Ethernet-GPIB converter | Gain and noise figure against frequency: a `.npy` file |
+| [lime_spectrometer.py](instruments/lime_spectrometer.py) | LimeSDR through SoapySDR | Integrated power spectra and receiver timestamps in HDF5 |
 | [rsa306b_example.py](instruments/rsa306b_example.py) | Tektronix RSA306B spectrum analyzer, on Windows with its `RSA_API.dll` | Nothing. It shows live data, as an example of how to read this analyzer |
 
 The Keysight scripts have [their own guide](instruments/keysight_vna/README.md).
 
 To measure S11 of an antenna with the FieldFox, use `measure_s11.py` in [chime-antenna-tests](https://github.com/WVURAIL/chime-antenna-tests). Its options set the frequencies and the folder, so it also works for other antennas.
+
+### Record a LimeSDR spectrum
+
+Install the SoapySDR Python bindings and the LimeSDR driver for the Python environment you use at the bench.
+Connect a LimeSDR and choose a new output file. For example, to save ten spectra from channel 0, run
+
+```sh
+python instruments/lime_spectrometer.py observation.h5 --rows 10
+```
+
+The default is one row at 1,420 MHz, 30 million samples per second and 53 dB gain.
+The script discards the first frame and sums 30 unshifted 4,080-point FFT power spectra per row.
+This preserves the measurement format of `lime_spectrometer.py` from the lab's 2018 observations folder.
+For a 2,048-bin polyphase filter bank in GNU Radio, see the [DSPIRA LimeSDR spectrometer](https://github.com/WVURAIL/gr-radio_astro/blob/new-site/examples/dspira/spectrometry/limesdr-polyphase-spectrometer.grc).
+
+- `timestream` holds one complex64 vector per row. The real part is summed power in FFT order, with the center frequency at index 0.
+- `timestampNs` holds one uint64 per row in a single column. It marks the first sample of the last FFT that went into the row, in device nanoseconds.
+- File attributes record the sample rate, center frequency, gain and number of integrations. After an interrupted run, use only the first `complete_rows` rows.
+
+The script refuses to overwrite a file. It combines short reads and stops on a stream error, a missing timestamp or a gap in the samples.
+The tests simulate a receiver. Check the frequency, gain and timestamps on the bench before using the results for observations.
 
 ## Plot measurements
 
@@ -71,6 +93,24 @@ To get the noise temperature of an amplifier from two loads, one at room tempera
 ```sh
 python plotting/y_factor.py hot.csv cold.csv --hot-temperature 296 --cold-temperature 77
 ```
+
+For a switched noise source, use the on trace first and the off trace second.
+The CHIME antenna study used a constant excess noise ratio (ENR) of 5.26 dB
+and an off temperature of 290 K. To reproduce that calculation on a copy
+of a matched pair of SignalVu-PC exports, run
+
+```sh
+python plotting/y_factor.py on.csv off.csv --enr-db 5.26 --cold-temperature 290 --save receiver
+```
+
+This writes `receiver.csv` and `receiver.pdf` in the current directory.
+Choose an unused output name. The extra panel shows the Y factor in dB,
+the difference between the two power traces. The hot temperature is
+290 K multiplied by `1 + 10^(ENR/10)`. As in the lab notebook, the
+noise figure in dB is `ENR - 10 log10(Y - 1)` for a *linear* power
+ratio Y above one. Check the source's own calibration before using
+this approximation over a wide band. For other load temperatures
+give both temperatures explicitly.
 
 Kevin Bandura contributed to the plotting scripts. `y_factor.py`, `copy_files.py` and `plot_lna_set.py` follow scripts that Jacob Hanni wrote in 2019.
 The older scripts are [in the history](https://github.com/WVURAIL/rf-bench-scripts/tree/f3f709dc623582bcd3f91bb5ad2701c3f978085a), in the folders `legacy`, `rflab_scripts` and `keysight_na`.

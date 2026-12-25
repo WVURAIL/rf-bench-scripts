@@ -10,6 +10,7 @@ when the gain in front of it is low.
 """
 import argparse
 import csv
+import math
 import pathlib
 
 import matplotlib.pyplot as plt
@@ -51,15 +52,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("hot", type=pathlib.Path, help="the .csv file with the hot source, or with the noise source on")
     parser.add_argument("cold", type=pathlib.Path, help="the .csv file with the cold source, or with the noise source off")
-    parser.add_argument("--hot-temperature", type=float, required=True,
-                        help="temperature of the hot source in K, e.g. 296 for a load at room temperature. "
-                             "For a noise source it is 290 * (1 + 10^(ENR/10)), with its ENR in dB")
+    hot = parser.add_mutually_exclusive_group(required=True)
+    hot.add_argument("--hot-temperature", type=float, help="temperature of the hot source in K")
+    hot.add_argument("--enr-db", type=float,
+                     help="constant excess noise ratio in dB, referenced to 290 K with the source off at 290 K")
     parser.add_argument("--cold-temperature", type=float, required=True,
                         help="temperature of the cold source in K, e.g. 77 for a load in liquid nitrogen")
     parser.add_argument("--save", type=pathlib.Path,
                         help="name of the results without .csv or .pdf (default: the name of the hot file and _noise)")
     args = parser.parse_args()
-    if args.hot_temperature <= args.cold_temperature:
+    if not math.isfinite(args.cold_temperature) or args.cold_temperature <= 0:
+        parser.error("give a finite, positive cold temperature in kelvin")
+    if args.enr_db is not None:
+        if args.cold_temperature != T0:
+            parser.error("--enr-db assumes --cold-temperature 290. Otherwise give both temperatures")
+        try:
+            args.hot_temperature = T0 * (1 + 10 ** (args.enr_db / 10))
+        except OverflowError:
+            parser.error("the excess noise ratio is too large")
+    if not math.isfinite(args.hot_temperature) or args.hot_temperature <= args.cold_temperature:
         parser.error("the hot source must be warmer than the cold one")
 
     freq, hot_power = read_spectrum(args.hot)
@@ -76,19 +87,28 @@ def main():
     print(f"Median noise temperature {np.nanmedian(temperature):.1f} K, median noise figure {np.nanmedian(figure):.2f} dB")
 
     save = args.save or args.hot.with_name(args.hot.stem + "_noise")
+    for extension in (".csv", ".pdf"):
+        path = pathlib.Path(f"{save}{extension}")
+        if path.exists() and (path.samefile(args.hot) or path.samefile(args.cold)):
+            parser.error("the output would overwrite an input spectrum. Choose another --save name")
     np.savetxt(f"{save}.csv", np.column_stack([freq, temperature, figure]), delimiter=",", comments="",
                header="frequency (Hz),noise temperature (K),noise figure (dB)", fmt=["%.0f", "%.3f", "%.4f"])
 
-    fig, axes = plt.subplots(3, sharex=True, figsize=(7, 8))
+    # The noise-source notebook also displayed the measured hot/cold ratio.
+    use_enr = args.enr_db is not None
+    fig, axes = plt.subplots(4 if use_enr else 3, sharex=True, figsize=(7, 10 if use_enr else 8))
     axes[0].plot(freq / 1e6, hot_power, label=f"hot, {args.hot_temperature:g} K")
     axes[0].plot(freq / 1e6, cold_power, label=f"cold, {args.cold_temperature:g} K")
     axes[0].set_ylabel("Power (dBm)")
     axes[0].legend()
-    axes[1].plot(freq / 1e6, temperature)
-    axes[1].set_ylabel("Noise temperature (K)")
-    axes[2].plot(freq / 1e6, figure)
-    axes[2].set_ylabel("Noise figure (dB)")
-    axes[2].set_xlabel("Frequency (MHz)")
+    if use_enr:
+        axes[1].plot(freq / 1e6, hot_power - cold_power)
+        axes[1].set_ylabel("Y factor (dB)")
+    axes[-2].plot(freq / 1e6, temperature)
+    axes[-2].set_ylabel("Noise temperature (K)")
+    axes[-1].plot(freq / 1e6, figure)
+    axes[-1].set_ylabel("Noise figure (dB)")
+    axes[-1].set_xlabel("Frequency (MHz)")
     for axis in axes:
         axis.grid(True)
     fig.savefig(f"{save}.pdf", bbox_inches="tight")
