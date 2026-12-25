@@ -31,7 +31,7 @@ ret = rsa300.DEVICE_Search(byref(numFound), searchIDs, byref(deviceserial), byre
 
 if ret != 0:
 
-	print "Run error: " + str(ret)
+	print("Run error: " + str(ret))
 
 else:
 
@@ -91,13 +91,13 @@ def getIQData():
 
 	if ret != 0:
 
-			print "Run error: " + str(ret)
+			print("Run error: " + str(ret))
 
 	ret = rsa300.IQBLK_WaitForIQDataReady(10000, byref(ready))
 
 	if ret != 0:
 
-		print "WaitForIQDataReady error: " + str(ret)
+		print("WaitForIQDataReady error: " + str(ret))
 
 	iqData = floatArray()
 
@@ -109,11 +109,11 @@ def getIQData():
 
 		if ret != 0:
 
-			print "GetIQData error: " + str(ret)
+			print("GetIQData error: " + str(ret))
 
-		iData = range(0,aLen)
+		iData = [0]*aLen
 
-		qData = range(0,aLen)
+		qData = [0]*aLen
 
 		for i in range(0,aLen):
 
@@ -189,7 +189,7 @@ def update(i):
 
 	
 
-	ax2.set_xticks( [ round(f[int(8.0/56*len(f))]), round(f[int(18.0/56*len(f))]), f[len(f)/2], round(f[int(38.0/56*len(f))]), round(f[int(48.0/56*len(f))]) ] )
+	ax2.set_xticks( [ round(f[int(8.0/56*len(f))]), round(f[int(18.0/56*len(f))]), f[len(f)//2], round(f[int(38.0/56*len(f))]), round(f[int(48.0/56*len(f))]) ] )
 
 	#ax2.relim()
 

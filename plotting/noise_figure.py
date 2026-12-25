@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import glob
+import os
 import skrf.plotting as skplt
 import argparse
 
@@ -16,6 +17,7 @@ parser.add_argument('-ylim', '--set_ylim', nargs = '+', action = 'store', type =
 parser.add_argument('-gain_xlim', '--set_gain_xlim', nargs = '+', action = 'store', type = float, default = None, help = 'Sets the minimum and maximum x values that are plotted. List them without quotes or parentheses and do not separate them with commas, e.g. -xlim 0 2')
 parser.add_argument('-gain_ylim', '--set_gain_ylim', nargs = '+', action = 'store', type = float, default = None, help = 'Sets the minimum and maximum y values that are plotted. List them without quotes or parentheses and do not separate them with commas, e.g. -ylim 0 2')
 parser.add_argument('-cal', '--set_cal_component', action = 'store', type = str, default = None, choices = ('ZX60-P103LN+', 'ZX60-P33ULN+', 'ZX60-3018G-S+'), help = 'Choose the minicircuit component that you used as a calibrator - only set this if you would like to plot the simulated data')
+parser.add_argument('-cal_dir', '--set_cal_directory', action = 'store', type = str, default = None, help = 'The folder with the files of the component given with -cal: its *nf_sim.txt file.')
 args = parser.parse_args()
 
 plt_label = args.plt_label
@@ -29,15 +31,19 @@ gain_xlim = args.set_gain_xlim
 gain_ylim = args.set_gain_ylim
 
 
-dir = args.set_directory #the directory where all of your files are located and where the pdf's and jpeg's are saved
+dir = os.path.expanduser(args.set_directory) #the directory where all of your files are located and where the pdf's and jpeg's are saved
 dir_length = len(dir)
 
-sim_nf_filenames = glob.glob(dir + '/*nf2.txt')#make a list of the simulated noise figure files
-meas_nf_filenames = glob.glob(dir + '/*hp8970b_nf.npy')#make a list of the measured noise figure files
+sim_nf_filenames = sorted(glob.glob(dir + '/*nf2.txt'), key = str.lower)#make a list of the simulated noise figure files
+meas_nf_filenames = sorted(glob.glob(dir + '/*hp8970b_nf.npy'), key = str.lower)#make a list of the measured noise figure files
 
 if args.set_cal_component is not None :
     minicircuit_component = args.set_cal_component
-    cal_nf_filenames = glob.glob('/Users/brittanyjohnstone/Desktop/Research/Kevin/WVU/minicircuit_components/' + minicircuit_component + '/*nf_sim.txt')
+    if args.set_cal_directory is None :
+        parser.error('-cal also needs -cal_dir, the folder with the files of that component')
+    cal_nf_filenames = sorted(glob.glob(os.path.expanduser(args.set_cal_directory) + '/*nf_sim.txt'), key = str.lower)
+    if cal_nf_filenames == [] :
+        parser.error('no *nf_sim.txt file in ' + args.set_cal_directory)
 else:
     cal_nf_filenames = None
     minicircuit_component = None
@@ -118,7 +124,7 @@ def read_nf_data_from_mult_ADS_files(sim_nf_filenames):
 def plot_nf_no_sim(meas_nf_filenames, cal_nf_filenames, plt_label, title, minicircuit_component, xmin, xmax, ymin, ymax, xlim, ylim, dir_length) :
     nf_freq, gain, nf, file_len = read_nf_data_from_mult_files(meas_nf_filenames)
     if cal_nf_filenames is not None:
-        cal_freq_nparray, cal_nf_nparray, cal_gamma_nparray, cal_phase_angle_nparray, cal_noise_resistance_nparray, cal_sim_file_len = read_nf_data_from_mult_ADS_files(cal_nf_filenames)
+        cal_freq_nparray, cal_nf_nparray, cal_sim_file_len = read_nf_data_from_mult_ADS_files(cal_nf_filenames)
     z = 0
     while z < len(file_len) :
         if plt_label == None :
@@ -179,7 +185,7 @@ def plot_nfgain_no_sim(meas_nf_filenames, cal_nf_filenames, plt_label, minicircu
     nf_freq, gain, nf, file_len = read_nf_data_from_mult_files(meas_nf_filenames)
     
     if cal_nf_filenames is not None:
-        cal_freq_nparray, cal_nf_nparray, cal_gamma_nparray, cal_phase_angle_nparray, cal_noise_resistance_nparray, cal_sim_file_len = read_nf_data_from_mult_ADS_files(cal_nf_filenames)
+        cal_freq_nparray, cal_nf_nparray, cal_sim_file_len = read_nf_data_from_mult_ADS_files(cal_nf_filenames)
     z = 0
     while z < len(file_len) :
         if plt_label == None :
@@ -221,7 +227,7 @@ def plot_nf_meas_and_sim(meas_nf_filenames, sim_nf_filenames, cal_nf_filenames, 
     nf_freq, gain, nf, meas_file_len = read_nf_data_from_mult_files(meas_nf_filenames)
     freq_nparray, nf_nparray, sim_file_len = read_nf_data_from_mult_ADS_files(sim_nf_filenames)
     if cal_nf_filenames is not None:
-        cal_freq_nparray, cal_nf_nparray, cal_gamma_nparray, cal_phase_angle_nparray, cal_noise_resistance_nparray, cal_sim_file_len = read_nf_data_from_mult_ADS_files(cal_nf_filenames)
+        cal_freq_nparray, cal_nf_nparray, cal_sim_file_len = read_nf_data_from_mult_ADS_files(cal_nf_filenames)
     z = 0
     while z < len(meas_file_len) : #plot the measured nf data
         if plt_label == None :
@@ -299,7 +305,7 @@ def plot_nf_sim(sim_nf_filenames, cal_nf_filenames, plt_label, title, minicircui
     nf_freq, gain, nf, meas_file_len = read_nf_data_from_mult_files(meas_nf_filenames)
     freq_nparray, nf_nparray, sim_file_len = read_nf_data_from_mult_ADS_files(sim_nf_filenames)
     if cal_nf_filenames is not None:
-        cal_freq_nparray, cal_nf_nparray, cal_gamma_nparray, cal_phase_angle_nparray, cal_noise_resistance_nparray, cal_sim_file_len = read_nf_data_from_mult_ADS_files(cal_nf_filenames)
+        cal_freq_nparray, cal_nf_nparray, cal_sim_file_len = read_nf_data_from_mult_ADS_files(cal_nf_filenames)
     x = 0
     while x < len(sim_file_len) : #plot the simulated nf data
         if plt_label == None :
@@ -416,7 +422,7 @@ def ChangePlotParams(xmin, xmax, ymin, ymax, xlim, ylim, gain_xlim, gain_ylim) :
 
 if meas_nf_filenames == [] and sim_nf_filenames == []:
     if __name__ == "__main__":
-        print 'No simulated or measured files to plot'
+        print('No simulated or measured files to plot')
 else:
     if sim_nf_filenames == []:
         if __name__ == "__main__":
@@ -428,7 +434,7 @@ else:
                 plot_nf_no_sim(meas_nf_filenames, cal_nf_filenames, plt_label, title[x], minicircuit_component, xmin, xmax, ymin, ymax, xlim_set[x], ylim_set[0], dir_length)
             if (xlim is not None) or (ylim is not None) or (xmin is not None) or (xmax is not None) or (ymin is not None) or (ymax is not None):
                 title = 'Noise Figure'
-                plot_nf_sim(sim_nf_filenames, cal_nf_filenames, plt_label, title, minicircuit_component, xmin, xmax, ymin, ymax, xlim, ylim, dir_length)
+                plot_nf_no_sim(meas_nf_filenames, cal_nf_filenames, plt_label, title, minicircuit_component, xmin, xmax, ymin, ymax, xlim, ylim, dir_length)
             plot_nfgain_no_sim(meas_nf_filenames, cal_nf_filenames, plt_label, minicircuit_component, gain_xlim, gain_ylim, dir_length)
 
     elif meas_nf_filenames == []:
