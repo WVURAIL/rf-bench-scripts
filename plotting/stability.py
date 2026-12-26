@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import glob
+import os
 import skrf.plotting as skplt
 import skrf as rf
 import argparse
@@ -16,11 +17,11 @@ plt_label = args.plt_label
 stab_xlim = args.set_stab_xlim
 stab_ylim = args.set_stab_ylim
 
-dir = args.set_directory #the directory where all of your files are located and where the pdf's and jpeg's are saved
+dir = os.path.expanduser(args.set_directory) #the directory where all of your files are located and where the pdf's and jpeg's are saved
 dir_length = len(dir)
 
-sim_filenames = glob.glob(dir + '/*Real_Imag.s2p')#make a list of the simulated noise figure files
-meas_filenames = glob.glob(dir + '/*L.s2p')#make a list of the measured noise figure files
+sim_filenames = sorted(glob.glob(dir + '/*Real_Imag.s2p'), key = str.lower)#make a list of the simulated noise figure files
+meas_filenames = sorted(glob.glob(dir + '/*L.s2p'), key = str.lower)#make a list of the measured noise figure files
 
 
 def read_realimag_data(filename, s):
@@ -67,6 +68,12 @@ def CalcKStabFactor(filename) :
 def gen_stab_fact_plot(freq, stab_factor, label, freq_title) :
     skplt.plot_rectangular(freq, stab_factor, x_label = 'Frequency (GHz)', y_label = 'Stability Factor', title = 'Stability Factor' + freq_title, label = label)
 
+def plot_mu_and_k(filename, label, freq_title) :
+    mu, freq = CalcMuStabFactor(filename)
+    k, freq = CalcKStabFactor(filename)
+    gen_stab_fact_plot(freq, mu, None if label == None else label + ' mu', freq_title)
+    gen_stab_fact_plot(freq, k, None if label == None else label + ' k', freq_title)
+
 def plot_stab_fact(meas_filenames, stab_xlim, stab_ylim, freq_title) :
     x = 0
     while x < len(meas_filenames) :
@@ -76,10 +83,7 @@ def plot_stab_fact(meas_filenames, stab_xlim, stab_ylim, freq_title) :
             label = meas_filenames[x][dir_length:-4]
         else :
             label = plt_label[x]
-        mu, freq = CalcMuStabFactor(meas_filenames[x])
-        k, freq = CalcKStabFactor(meas_filenames[x])
-        gen_stab_fact_plot(freq, mu, label, freq_title)
-        gen_stab_fact_plot(freq, k, label, freq_title)
+        plot_mu_and_k(meas_filenames[x], label, freq_title)
         x += 1
     ax = plt.gca()
     ax.set_xlim(stab_xlim)
@@ -91,35 +95,23 @@ def plot_stab_fact(meas_filenames, stab_xlim, stab_ylim, freq_title) :
 def plot_stab_fact_meas_sim(meas_filenames, sim_filenames, stab_xlim, stab_ylim, freq_title) :
     x = 0
     while x < len(meas_filenames) :
-        mu, freq = CalcMuStabFactor(meas_filenames[x])
-        k, freq = CalcKStabFactor(meas_filenames[x])
         if plt_label == None :
             label = None
-            gen_stab_fact_plot(freq, mu, label, freq_title)
-            gen_stab_fact_plot(freq, k, label, freq_title)
         elif plt_label[0] == 'auto' :
             label = meas_filenames[x][dir_length:-4]
-            gen_stab_fact_plot(freq, mu, label, freq_title)
-            gen_stab_fact_plot(freq, k, label, freq_title)
         else :
-            gen_stab_fact_plot(freq, mu, plt_label[x] + ' mu', freq_title)
-            gen_stab_fact_plot(freq, k, plt_label[x] + ' k', freq_title)
+            label = plt_label[x]
+        plot_mu_and_k(meas_filenames[x], label, freq_title)
         x += 1
     z = 0
     while z < len(sim_filenames) :
-        mu, freq = CalcMuStabFactor(sim_filenames[z])
-        k, freq = CalcKStabFactor(sim_filenames[z])
         if plt_label == None :
             label = None
-            gen_stab_fact_plot(freq, mu, label, freq_title)
-            gen_stab_fact_plot(freq, k, label, freq_title)
         elif plt_label[0] == 'auto' :
             label = sim_filenames[z][dir_length:-4]
-            gen_stab_fact_plot(freq, mu, label, freq_title)
-            gen_stab_fact_plot(freq, k, label, freq_title)
         else :
-            gen_stab_fact_plot(freq, mu, plt_label[x] + ' mu', freq_title)
-            gen_stab_fact_plot(freq, k, plt_label[x] + ' k', freq_title)
+            label = plt_label[x]
+        plot_mu_and_k(sim_filenames[z], label, freq_title)
         x += 1
         z += 1
     ax = plt.gca()
@@ -159,7 +151,7 @@ if sim_filenames == [] :
             plot_stab_fact(meas_filenames, stab_xlim, stab_ylim, freq_title)
         stab_xlim = [[0.4,0.8],[0,1]]
         stab_ylim = [[0.6,2]]
-        freq_title = [' (0.4-0.8MHz)', ' (0-1GHz)']
+        freq_title = [' (0.4-0.8GHz)', ' (0-1GHz)']
         for x in range(len(freq_title)):
             plot_stab_fact(meas_filenames, stab_xlim[x], stab_ylim[0], freq_title[x])
 
@@ -175,6 +167,6 @@ else :
             plot_stab_fact_meas_sim(meas_filenames, sim_filenames, stab_xlim, stab_ylim, freq_title)
         stab_xlim = [[0.4,0.8],[0,1]]
         stab_ylim = [[0.6,2]]
-        freq_title = [' (0.4-0.8MHz)', ' (0-1GHz)']
+        freq_title = [' (0.4-0.8GHz)', ' (0-1GHz)']
         for x in range(len(freq_title)):
             plot_stab_fact_meas_sim(meas_filenames, sim_filenames, stab_xlim[x], stab_ylim[0], freq_title[x])
